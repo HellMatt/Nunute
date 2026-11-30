@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "apps.schema.json",
+  "title": "Nunute — Catalogue d'applications (apps.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "categories"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version du schéma (servira aux futures migrations)."
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "apps"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$",
+            "description": "Identifiant stable et unique de la catégorie (slug)."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nom affiché de la catégorie."
+          },
+          "apps": {
+            "type": "array",
+            "items": { "$ref": "#/definitions/app" }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "wingetId"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nom affiché de l'application."
+        },
+        "wingetId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifiant officiel du paquet winget (ex. Google.Chrome)."
+        },
+        "icon": {
+          "type": "string",
+          "description": "Optionnel : chemin d'une icône, relatif à apps.json. Icône générique affichée si absent."
+        },
+        "silentArgs": {
+          "type": "string",
+          "description": "Optionnel : arguments supplémentaires d'installation/désinstallation silencieuse (ajoutés aux arguments winget)."
+        }
+      }
+    }
+  }
+}

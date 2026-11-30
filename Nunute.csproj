@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Nunute</RootNamespace>
+    <AssemblyName>Nunute</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Ship config + language files next to the exe (Step 2 may overwrite apps.json). -->
+    <None Update="apps.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="lang\en.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="lang\fr.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

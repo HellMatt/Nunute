@@ -1,0 +1,10 @@
+<Application x:Class="Nunute.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <!-- Slot for the language dictionary, filled by LanguageService at startup.
+             UI strings use {DynamicResource key} so they live-update on switch. -->
+        <ResourceDictionary x:Key="NunuteLanguage" />
+    </Application.Resources>
+</Application>

@@ -1,0 +1,14 @@
+E:\Claude\Nunute\bin\Debug\net8.0\Nunute.exe
+E:\Claude\Nunute\bin\Debug\net8.0\Nunute.deps.json
+E:\Claude\Nunute\bin\Debug\net8.0\Nunute.runtimeconfig.json
+E:\Claude\Nunute\bin\Debug\net8.0\Nunute.dll
+E:\Claude\Nunute\bin\Debug\net8.0\Nunute.pdb
+E:\Claude\Nunute\obj\Debug\net8.0\Nunute.GeneratedMSBuildEditorConfig.editorconfig
+E:\Claude\Nunute\obj\Debug\net8.0\Nunute.AssemblyInfoInputs.cache
+E:\Claude\Nunute\obj\Debug\net8.0\Nunute.AssemblyInfo.cs
+E:\Claude\Nunute\obj\Debug\net8.0\Nunute.csproj.CoreCompileInputs.cache
+E:\Claude\Nunute\obj\Debug\net8.0\Nunute.dll
+E:\Claude\Nunute\obj\Debug\net8.0\refint\Nunute.dll
+E:\Claude\Nunute\obj\Debug\net8.0\Nunute.pdb
+E:\Claude\Nunute\obj\Debug\net8.0\Nunute.genruntimeconfig.cache
+E:\Claude\Nunute\obj\Debug\net8.0\ref\Nunute.dll
