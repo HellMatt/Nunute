@@ -1,17 +1,97 @@
-[
-  {
-    "name": "Google Chrome",
-    "category": "Browsers",
-    "winget_id": "Google.Chrome"
-  },
-  {
-    "name": "Spotify",
-    "category": "Media",
-    "winget_id": "Spotify.Spotify"
-  },
-  {
-    "name": "Visual Studio Code",
-    "category": "Development",
-    "winget_id": "Microsoft.VisualStudioCode"
-  }
-]
+{
+  "Language": "fr",
+  "IsDarkMode": false,
+  "Presets": [
+    {
+      "Name": "Essentiels",
+      "WingetIds": [
+        "Mozilla.Firefox",
+        "VideoLAN.VLC",
+        "7zip.7zip",
+        "Notepad\u002B\u002B.Notepad\u002B\u002B",
+        "SumatraPDF.SumatraPDF"
+      ]
+    },
+    {
+      "Name": "D\u00E9veloppement",
+      "WingetIds": [
+        "Microsoft.VisualStudioCode",
+        "Git.Git",
+        "Notepad\u002B\u002B.Notepad\u002B\u002B",
+        "7zip.7zip"
+      ]
+    }
+  ],
+  "Apps": [
+    {
+      "Name": "Google Chrome",
+      "WingetId": "Google.Chrome",
+      "Category": "Browsers",
+      "IconPath": "",
+      "IgnoreUpdates": false
+    },
+    {
+      "Name": "Mozilla Firefox",
+      "WingetId": "Mozilla.Firefox",
+      "Category": "Browsers",
+      "IconPath": "",
+      "IgnoreUpdates": false
+    },
+    {
+      "Name": "VLC media player",
+      "WingetId": "VideoLAN.VLC",
+      "Category": "Media",
+      "IconPath": "",
+      "IgnoreUpdates": false
+    },
+    {
+      "Name": "7-Zip",
+      "WingetId": "7zip.7zip",
+      "Category": "Utilities",
+      "IconPath": "",
+      "IgnoreUpdates": false
+    },
+    {
+      "Name": "Notepad\u002B\u002B",
+      "WingetId": "Notepad\u002B\u002B.Notepad\u002B\u002B",
+      "Category": "Development",
+      "IconPath": "",
+      "IgnoreUpdates": false
+    },
+    {
+      "Name": "Visual Studio Code",
+      "WingetId": "Microsoft.VisualStudioCode",
+      "Category": "Development",
+      "IconPath": "",
+      "IgnoreUpdates": false
+    },
+    {
+      "Name": "Git",
+      "WingetId": "Git.Git",
+      "Category": "Development",
+      "IconPath": "",
+      "IgnoreUpdates": false
+    },
+    {
+      "Name": "KeePassXC",
+      "WingetId": "KeePassXCTeam.KeePassXC",
+      "Category": "Security",
+      "IconPath": "",
+      "IgnoreUpdates": false
+    },
+    {
+      "Name": "SumatraPDF",
+      "WingetId": "SumatraPDF.SumatraPDF",
+      "Category": "Utilities",
+      "IconPath": "",
+      "IgnoreUpdates": false
+    },
+    {
+      "Name": "Microsoft PowerToys",
+      "WingetId": "Microsoft.PowerToys",
+      "Category": "Utilities",
+      "IconPath": "",
+      "IgnoreUpdates": false
+    }
+  ]
+}

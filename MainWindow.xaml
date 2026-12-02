@@ -1,6 +1,7 @@
 <Window x:Class="Nunute.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Nunute"
         Title="{DynamicResource app_title}"
         Icon="Assets/app.ico"
         Width="1200" Height="690"
@@ -287,6 +288,7 @@
 
         <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
             <TextBox x:Name="FilterBox"
+                     local:WatermarkHelper.Watermark="{DynamicResource placeholder_search}"
                      VerticalContentAlignment="Center"
                      Padding="7,5,26,5"
                      TextChanged="OnFilterTextChanged"
@@ -397,8 +399,8 @@
                             Click="OnUninstallClick" />
                     <Button x:Name="DownloadBtn"
                             Content="{DynamicResource download_btn}"
+                            Style="{StaticResource PrimaryAccentButtonStyle}"
                             Padding="13,5"
-                            FontWeight="SemiBold"
                             IsEnabled="False"
                             Click="OnDownloadClick" />
                 </StackPanel>

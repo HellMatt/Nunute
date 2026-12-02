@@ -209,6 +209,12 @@ public class LanguageService
         ["ctx_uninstall"] = "Désinstaller cette application",
         ["ctx_copy_id"] = "Copier l'identifiant Winget",
         ["ctx_ignore_updates"] = "Ignorer les mises à jour (épingler)",
+		["placeholder_search"] = "Rechercher un nom, une catégorie ou un ID... (Ctrl+F)",
+        ["placeholder_winget_search"] = "Rechercher sur WinGet (ex. Firefox, 7zip, VLC...)",
+        ["placeholder_app_name"] = "Nom affiché",
+        ["placeholder_winget_id"] = "Identifiant Winget (ex. VideoLAN.VLC)",
+        ["placeholder_icon_path"] = "Icône : URL ou chemin local (optionnel)",
+        ["placeholder_configured_filter"] = "Filtrer les applications configurées...",
         ["ctx_open_settings"] = "Modifier dans les paramètres"
     };
 
@@ -328,6 +334,12 @@ public class LanguageService
         ["ctx_uninstall"] = "Uninstall this app",
         ["ctx_copy_id"] = "Copy Winget ID",
         ["ctx_ignore_updates"] = "Ignore updates (pin)",
+		["placeholder_search"] = "Search by name, category or ID... (Ctrl+F)",
+        ["placeholder_winget_search"] = "Search WinGet (e.g. Firefox, 7zip, VLC...)",
+        ["placeholder_app_name"] = "Display name",
+        ["placeholder_winget_id"] = "Winget ID (e.g. VideoLAN.VLC)",
+        ["placeholder_icon_path"] = "Icon: URL or local path (optional)",
+        ["placeholder_configured_filter"] = "Filter configured applications...",
         ["ctx_open_settings"] = "Edit in Settings"
     };
 }

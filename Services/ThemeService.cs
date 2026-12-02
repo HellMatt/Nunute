@@ -109,6 +109,8 @@ public class ThemeService
         ["StatusUpToDateBrush"] = Brush("#2E7D32"),
         ["StatusUpdateBrush"] = Brush("#EF6C00"),
         ["StatusWorkingBrush"] = Brush("#0288D1"),
+		["PrimaryAccentBrush"] = Brush("#2563EB"),
+        ["PrimaryAccentHoverBrush"] = Brush("#1D4ED8"),
         ["SelectionBgBrush"] = Brush("#DBEAFE")
     };
 
@@ -133,6 +135,8 @@ public class ThemeService
         ["StatusUpToDateBrush"] = Brush("#4ADE80"),
         ["StatusUpdateBrush"] = Brush("#FB923C"),
         ["StatusWorkingBrush"] = Brush("#38BDF8"),
+		["PrimaryAccentBrush"] = Brush("#0284C7"),
+        ["PrimaryAccentHoverBrush"] = Brush("#0369A1"),
         ["SelectionBgBrush"] = Brush("#1E3A8A")
     };
 }

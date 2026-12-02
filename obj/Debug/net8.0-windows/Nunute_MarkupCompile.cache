@@ -4,17 +4,17 @@
 winexe
 C#
 .cs
-E:\Claude\Nunute\obj\Debug\net8.0-windows\
+E:\Nunute\obj\Debug\net8.0-windows\
 Nunute
 none
 false
 TRACE;DEBUG;NET;NET8_0;NETCOREAPP
-E:\Claude\Nunute\App.xaml
-11407045341
+E:\Nunute\App.xaml
+4-1471571884
 
-71178505718
+22-84543691
 198-107156461
-MainWindow.xaml;
+AboutWindow.xaml;LogWindow.xaml;MainWindow.xaml;SettingsWindow.xaml;
 
 False
 
