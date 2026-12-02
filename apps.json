@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Google Chrome",
+    "category": "Browsers",
+    "winget_id": "Google.Chrome"
+  },
+  {
+    "name": "Spotify",
+    "category": "Media",
+    "winget_id": "Spotify.Spotify"
+  },
+  {
+    "name": "Visual Studio Code",
+    "category": "Development",
+    "winget_id": "Microsoft.VisualStudioCode"
+  }
+]

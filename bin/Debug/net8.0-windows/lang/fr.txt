@@ -1,0 +1,18 @@
+# Nunute UI strings — Français
+# Format: key=valeur, une par ligne, # = commentaire
+
+app_title=Nunute – Gestionnaire d'applications
+menu_settings=Paramètres
+lang_label=Langue
+btn_download=Télécharger
+btn_uninstall=Désinstaller
+
+# Étape 2 (scan de statut / actions winget) :
+status_up_to_date=À jour
+status_update_available=Mise à jour disponible
+busy_install=Installation…
+busy_update=Mise à jour…
+busy_uninstall=Désinstallation…
+done=Terminé
+err_no_winget=winget n'a pas été trouvé sur ce système.
+err_install_failed=L'installation a échoué.
