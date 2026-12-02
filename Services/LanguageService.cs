@@ -1,0 +1,333 @@
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+
+namespace Nunute.Services;
+
+public class LanguageService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true
+    };
+
+    private readonly string _langDir = Path.Combine(AppContext.BaseDirectory, "lang");
+    private ResourceDictionary? _currentDict;
+
+    public IReadOnlyList<string> AvailableLanguages { get; } = new[] { "fr", "en" };
+    public string CurrentLanguage { get; private set; } = "fr";
+
+    public void SetLanguage(string code)
+    {
+        string normalized = AvailableLanguages.Contains(code, StringComparer.OrdinalIgnoreCase)
+            ? code.ToLowerInvariant()
+            : "fr";
+
+        CurrentLanguage = normalized;
+
+        if (App.Config is not null && !string.Equals(App.Config.Language, normalized, StringComparison.OrdinalIgnoreCase))
+        {
+            App.Config.Language = normalized;
+            App.Config.Save();
+        }
+
+        Dictionary<string, string> entries = LoadOrSyncLanguageFile(normalized);
+
+        var dict = new ResourceDictionary();
+        foreach (var kv in entries)
+            dict[kv.Key] = kv.Value;
+
+        if (Application.Current is not null)
+        {
+            var merged = Application.Current.Resources.MergedDictionaries;
+            if (_currentDict is not null)
+                merged.Remove(_currentDict);
+
+            _currentDict = dict;
+            merged.Add(dict);
+
+            if (App.Config?.Apps is not null)
+            {
+                foreach (var app in App.Config.Apps)
+                    app.NotifyLanguageChanged();
+            }
+        }
+    }
+
+    private Dictionary<string, string> LoadOrSyncLanguageFile(string code)
+    {
+        Directory.CreateDirectory(_langDir);
+        string filePath = Path.Combine(_langDir, $"{code}.json");
+        Dictionary<string, string> defaults = code == "en" ? CreateEnglishEntries() : CreateFrenchEntries();
+
+        if (!File.Exists(filePath))
+        {
+            File.WriteAllText(filePath, JsonSerializer.Serialize(defaults, JsonOptions), new UTF8Encoding(false));
+            return defaults;
+        }
+
+        try
+        {
+            string json = File.ReadAllText(filePath, Encoding.UTF8);
+            var existing = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new();
+            bool updated = false;
+
+            foreach (var kv in defaults)
+            {
+                if (!existing.ContainsKey(kv.Key))
+                {
+                    existing[kv.Key] = kv.Value;
+                    updated = true;
+                }
+            }
+
+            if (updated)
+                File.WriteAllText(filePath, JsonSerializer.Serialize(existing, JsonOptions), new UTF8Encoding(false));
+
+            return existing;
+        }
+        catch
+        {
+            return defaults;
+        }
+    }
+
+    private static Dictionary<string, string> CreateFrenchEntries() => new()
+    {
+        ["app_title"] = "Nunute — Déploiement & Mises à jour WinGet",
+        ["theme_to_dark_tooltip"] = "Passer en mode sombre",
+        ["theme_to_light_tooltip"] = "Passer en mode clair",
+        ["logs_menu_btn"] = "Logs",
+        ["logs_menu_show_drawer"] = "Afficher la console en direct",
+        ["logs_menu_hide_drawer"] = "Masquer la console en direct",
+        ["logs_menu_open_window"] = "Ouvrir le journal complet...",
+        ["logs_menu_open_history"] = "Ouvrir l'historique des installations...",
+        ["logs_menu_update_sources"] = "Mettre à jour les sources WinGet",
+        ["live_log_header"] = "Console WinGet en direct",
+        ["log_clear_btn"] = "Effacer",
+        ["log_export_btn"] = "Exporter...",
+        ["log_window_title"] = "Journaux & Historique — Nunute",
+        ["log_tab_session"] = "Console de session",
+        ["log_tab_history"] = "Historique (history.log)",
+        ["history_col_date"] = "Date & Heure",
+        ["history_col_action"] = "Action",
+        ["history_col_app"] = "Application",
+        ["history_col_id"] = "ID Winget",
+        ["history_col_status"] = "Résultat",
+        ["history_col_duration"] = "Durée",
+        ["history_clear_btn"] = "Vider l'historique",
+        ["about_btn"] = "À propos",
+        ["about_title"] = "À propos de Nunute",
+        ["about_subtitle"] = "Gestionnaire portable de déploiement et de mise à jour par lot via WinGet",
+        ["about_winget_status_label"] = "État de WinGet :",
+        ["about_winget_ok"] = "Opérationnel ({0})",
+        ["about_winget_ko"] = "Non détecté sur ce système",
+        ["about_portable_dir_label"] = "Dossier portable actif :",
+        ["about_cli_header"] = "Automatisation en ligne de commande (CLI) :",
+        ["settings_btn"] = "Paramètres",
+        ["settings_title"] = "Paramètres — Catalogue des applications",
+        ["settings_search_group"] = "Rechercher sur WinGet ou scanner les applications installées",
+        ["settings_search_btn"] = "Rechercher",
+        ["settings_scan_btn"] = "Scanner le PC",
+        ["settings_add_btn"] = "Ajouter",
+        ["settings_configured_group"] = "Applications configurées (apps.json)",
+        ["settings_save_btn"] = "Enregistrer",
+        ["settings_delete_btn"] = "Supprimer",
+        ["settings_import_btn"] = "Importer...",
+        ["settings_export_btn"] = "Exporter...",
+        ["settings_refresh_icons_btn"] = "Actualiser les icônes",
+        ["settings_close_btn"] = "Fermer",
+        ["col_name"] = "Nom",
+        ["col_category"] = "Catégorie",
+        ["col_winget_id"] = "Identifiant Winget",
+        ["col_version"] = "Version",
+        ["col_size"] = "Taille",
+        ["col_source"] = "Source",
+        ["col_icon"] = "Icône (URL ou chemin)",
+        ["col_ignore_updates"] = "Épingler",
+        ["winget_missing_banner"] = "WinGet n'est pas installé ou n'est pas disponible sur ce poste.",
+        ["winget_install_btn"] = "Installer WinGet",
+        ["winget_retry_btn"] = "Revérifier",
+        ["winget_missing_short"] = "Absent",
+        ["preset_label"] = "Profil :",
+        ["preset_apply_btn"] = "Appliquer",
+        ["preset_save_tooltip"] = "Enregistrer la sélection actuelle dans un profil",
+        ["preset_delete_tooltip"] = "Supprimer le profil sélectionné",
+        ["preset_prompt_title"] = "Profil de sélection",
+        ["preset_prompt_label"] = "Nom du profil :",
+        ["preset_empty_selection"] = "Cochez au moins une application avant d'enregistrer un profil.",
+        ["preset_delete_confirm"] = "Supprimer définitivement le profil « {0} » ?",
+        ["preset_capture_btn"] = "Capturer ce PC",
+        ["preset_capture_tooltip"] = "Créer un profil à partir des applications du catalogue déjà installées sur ce PC",
+        ["preset_capture_empty"] = "Aucune application du catalogue n'est actuellement installée sur ce PC.",
+        ["filter_status_all"] = "Toutes",
+        ["filter_status_installed"] = "Installées",
+        ["filter_status_updates"] = "Mises à jour",
+        ["filter_status_not_installed"] = "Non installées",
+        ["filter_reset_btn"] = "Réinitialiser",
+        ["filter_reset_tooltip"] = "Effacer la recherche et les filtres (Échap)",
+        ["select_updates_btn"] = "Sélectionner les mises à jour",
+        ["select_all_btn"] = "Tout sélectionner",
+        ["deselect_all_btn"] = "Tout désélectionner",
+        ["download_btn"] = "Installer / Mettre à jour",
+        ["uninstall_btn"] = "Désinstaller",
+        ["cancel_btn"] = "Annuler",
+        ["confirm_uninstall"] = "Voulez-vous vraiment désinstaller {0} application(s) sélectionnée(s) ?",
+        ["status_ready"] = "Prêt.",
+        ["status_scanning"] = "Analyse des applications installées via WinGet...",
+        ["status_selection_count"] = "{0} / {1} sélectionnée(s)",
+        ["status_installing"] = "Installation de {0}...",
+        ["status_updating"] = "Mise à jour de {0}...",
+        ["status_uninstalling"] = "Désinstallation de {0}...",
+        ["status_updating_sources"] = "Mise à jour des sources WinGet...",
+        ["status_cancelling"] = "Annulation du lot en cours...",
+        ["status_cancelled"] = "Traitement annulé par l'utilisateur.",
+        ["status_id_copied"] = "Identifiant copié : {0}",
+        ["summary_title"] = "Récapitulatif de l'opération",
+        ["summary_status_line"] = "Terminé — Réussi(s) : {0} | Ignoré(s) : {1} | Échec(s) : {2}",
+        ["summary_installed"] = "Installé(s) : {0}",
+        ["summary_updated"] = "Mis à jour : {0}",
+        ["summary_uninstalled"] = "Désinstallé(s) : {0}",
+        ["summary_skipped"] = "Déjà à jour / ignoré(s) : {0}",
+        ["summary_cancelled"] = "Annulé(s) : {0}",
+        ["summary_failed"] = "Échec(s) : {0}",
+        ["tooltip_winget_id"] = "ID Winget : {0}",
+        ["tooltip_installed_version"] = "Version installée : {0}",
+        ["tooltip_available_version"] = "Mise à jour disponible : {0}",
+        ["tooltip_not_installed"] = "Statut : Non installée",
+        ["tooltip_unknown_version"] = "Inconnue",
+        ["tooltip_updates_ignored"] = "Mises à jour : Ignorées (épinglée)",
+        ["admin_badge_active"] = "Admin",
+        ["admin_badge_tooltip"] = "Nunute s'exécute avec les droits administrateur",
+        ["admin_relaunch_btn"] = "Mode Admin",
+        ["admin_relaunch_tooltip"] = "Relancer Nunute en administrateur pour éviter les fenêtres UAC",
+        ["admin_relaunch_error"] = "Impossible de relancer en mode administrateur : {0}",
+        ["disk_space_warning_title"] = "Espace disque insuffisant",
+        ["disk_space_warning_msg"] = "L'espace requis estimé ({0}) dépasse l'espace libre disponible sur {1} ({2}).\n\nVoulez-vous continuer malgré tout ?",
+        ["ctx_install_or_update"] = "Installer / Mettre à jour uniquement cette application",
+        ["ctx_uninstall"] = "Désinstaller cette application",
+        ["ctx_copy_id"] = "Copier l'identifiant Winget",
+        ["ctx_ignore_updates"] = "Ignorer les mises à jour (épingler)",
+        ["ctx_open_settings"] = "Modifier dans les paramètres"
+    };
+
+    private static Dictionary<string, string> CreateEnglishEntries() => new()
+    {
+        ["app_title"] = "Nunute — WinGet Batch Installer & Updater",
+        ["theme_to_dark_tooltip"] = "Switch to dark mode",
+        ["theme_to_light_tooltip"] = "Switch to light mode",
+        ["logs_menu_btn"] = "Logs",
+        ["logs_menu_show_drawer"] = "Show live console",
+        ["logs_menu_hide_drawer"] = "Hide live console",
+        ["logs_menu_open_window"] = "Open full log viewer...",
+        ["logs_menu_open_history"] = "Open installation history...",
+        ["logs_menu_update_sources"] = "Update WinGet sources",
+        ["live_log_header"] = "Live WinGet Console",
+        ["log_clear_btn"] = "Clear",
+        ["log_export_btn"] = "Export...",
+        ["log_window_title"] = "Logs & History — Nunute",
+        ["log_tab_session"] = "Session Console",
+        ["log_tab_history"] = "History (history.log)",
+        ["history_col_date"] = "Date & Time",
+        ["history_col_action"] = "Action",
+        ["history_col_app"] = "Application",
+        ["history_col_id"] = "Winget ID",
+        ["history_col_status"] = "Result",
+        ["history_col_duration"] = "Duration",
+        ["history_clear_btn"] = "Clear History",
+        ["about_btn"] = "About",
+        ["about_title"] = "About Nunute",
+        ["about_subtitle"] = "Portable batch deployment and update manager powered by WinGet",
+        ["about_winget_status_label"] = "WinGet status:",
+        ["about_winget_ok"] = "Available ({0})",
+        ["about_winget_ko"] = "Not detected on this system",
+        ["about_portable_dir_label"] = "Active portable folder:",
+        ["about_cli_header"] = "Command-Line Automation (CLI):",
+        ["settings_btn"] = "Settings",
+        ["settings_title"] = "Settings — Application Catalog",
+        ["settings_search_group"] = "Search on WinGet or scan installed applications",
+        ["settings_search_btn"] = "Search",
+        ["settings_scan_btn"] = "Scan PC",
+        ["settings_add_btn"] = "Add",
+        ["settings_configured_group"] = "Configured applications (apps.json)",
+        ["settings_save_btn"] = "Save",
+        ["settings_delete_btn"] = "Delete",
+        ["settings_import_btn"] = "Import...",
+        ["settings_export_btn"] = "Export...",
+        ["settings_refresh_icons_btn"] = "Refresh icons",
+        ["settings_close_btn"] = "Close",
+        ["col_name"] = "Name",
+        ["col_category"] = "Category",
+        ["col_winget_id"] = "Winget ID",
+        ["col_version"] = "Version",
+        ["col_size"] = "Size",
+        ["col_source"] = "Source",
+        ["col_icon"] = "Icon (URL or path)",
+        ["col_ignore_updates"] = "Pin",
+        ["winget_missing_banner"] = "WinGet is not installed or unavailable on this PC.",
+        ["winget_install_btn"] = "Install WinGet",
+        ["winget_retry_btn"] = "Re-check",
+        ["winget_missing_short"] = "Missing",
+        ["preset_label"] = "Preset:",
+        ["preset_apply_btn"] = "Apply",
+        ["preset_save_tooltip"] = "Save current selection as a preset",
+        ["preset_delete_tooltip"] = "Delete selected preset",
+        ["preset_prompt_title"] = "Selection Preset",
+        ["preset_prompt_label"] = "Preset name:",
+        ["preset_empty_selection"] = "Select at least one application before saving a preset.",
+        ["preset_delete_confirm"] = "Delete preset '{0}'?",
+        ["preset_capture_btn"] = "Capture PC",
+        ["preset_capture_tooltip"] = "Create a preset from catalog apps already installed on this PC",
+        ["preset_capture_empty"] = "No catalog applications are currently installed on this PC.",
+        ["filter_status_all"] = "All",
+        ["filter_status_installed"] = "Installed",
+        ["filter_status_updates"] = "Updates",
+        ["filter_status_not_installed"] = "Not installed",
+        ["filter_reset_btn"] = "Reset",
+        ["filter_reset_tooltip"] = "Clear search and filters (Esc)",
+        ["select_updates_btn"] = "Select updates",
+        ["select_all_btn"] = "Select all",
+        ["deselect_all_btn"] = "Deselect all",
+        ["download_btn"] = "Install / Update",
+        ["uninstall_btn"] = "Uninstall",
+        ["cancel_btn"] = "Cancel",
+        ["confirm_uninstall"] = "Are you sure you want to uninstall {0} selected application(s)?",
+        ["status_ready"] = "Ready.",
+        ["status_scanning"] = "Scanning installed applications via WinGet...",
+        ["status_selection_count"] = "{0} / {1} selected",
+        ["status_installing"] = "Installing {0}...",
+        ["status_updating"] = "Updating {0}...",
+        ["status_uninstalling"] = "Uninstalling {0}...",
+        ["status_updating_sources"] = "Updating WinGet sources...",
+        ["status_cancelling"] = "Cancelling batch...",
+        ["status_cancelled"] = "Batch cancelled by user.",
+        ["status_id_copied"] = "Copied ID: {0}",
+        ["summary_title"] = "Batch Summary",
+        ["summary_status_line"] = "Done — Succeeded: {0} | Skipped: {1} | Failed: {2}",
+        ["summary_installed"] = "Installed: {0}",
+        ["summary_updated"] = "Updated: {0}",
+        ["summary_uninstalled"] = "Uninstalled: {0}",
+        ["summary_skipped"] = "Already up to date / skipped: {0}",
+        ["summary_cancelled"] = "Cancelled: {0}",
+        ["summary_failed"] = "Failed: {0}",
+        ["tooltip_winget_id"] = "Winget ID: {0}",
+        ["tooltip_installed_version"] = "Installed version: {0}",
+        ["tooltip_available_version"] = "Available update: {0}",
+        ["tooltip_not_installed"] = "Status: Not installed",
+        ["tooltip_unknown_version"] = "Unknown",
+        ["tooltip_updates_ignored"] = "Updates: Ignored (pinned)",
+        ["admin_badge_active"] = "Admin",
+        ["admin_badge_tooltip"] = "Nunute is running with administrator privileges",
+        ["admin_relaunch_btn"] = "Admin Mode",
+        ["admin_relaunch_tooltip"] = "Relaunch Nunute as administrator to avoid UAC prompts",
+        ["admin_relaunch_error"] = "Unable to relaunch as administrator: {0}",
+        ["disk_space_warning_title"] = "Low disk space",
+        ["disk_space_warning_msg"] = "Estimated required space ({0}) exceeds available free space on {1} ({2}).\n\nDo you want to continue anyway?",
+        ["ctx_install_or_update"] = "Install / Update this app only",
+        ["ctx_uninstall"] = "Uninstall this app",
+        ["ctx_copy_id"] = "Copy Winget ID",
+        ["ctx_ignore_updates"] = "Ignore updates (pin)",
+        ["ctx_open_settings"] = "Edit in Settings"
+    };
+}

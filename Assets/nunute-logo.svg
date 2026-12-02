@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 160" width="540" height="160">
+  <defs>
+    <linearGradient id="boxLeftL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2B95F6" />
+      <stop offset="100%" stop-color="#1976D2" />
+    </linearGradient>
+    <linearGradient id="boxRightL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E82E6" />
+      <stop offset="100%" stop-color="#115BB5" />
+    </linearGradient>
+    <linearGradient id="flapLeftL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#58BCFF" />
+      <stop offset="100%" stop-color="#2B95F6" />
+    </linearGradient>
+    <linearGradient id="flapRightL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3BA4F8" />
+      <stop offset="100%" stop-color="#1E82E6" />
+    </linearGradient>
+    <linearGradient id="arrowFillL" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#D6F7FF" />
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(12, 8) scale(0.56)">
+    <polygon points="128,86 200,118 200,194 128,228 56,194 56,118" fill="#0B4F9F" stroke="#0B4F9F" stroke-width="14" stroke-linejoin="round" />
+    <polygon points="128,86 200,118 128,150 56,118" fill="#094388" />
+    <polygon points="128,96 186,120 128,144 70,120" fill="#0E59AD" />
+    <polygon points="56,118 128,150 128,228 56,194" fill="url(#boxLeftL)" />
+    <polygon points="128,150 200,118 200,194 128,228" fill="url(#boxRightL)" />
+    <polygon points="56,118 128,150 112,174 40,140" fill="url(#flapLeftL)" stroke="#0B4F9F" stroke-width="7" stroke-linejoin="round" />
+    <polygon points="128,150 200,118 216,140 144,174" fill="url(#flapRightL)" stroke="#0B4F9F" stroke-width="7" stroke-linejoin="round" />
+    <polygon points="110,28 146,28 146,76 168,76 128,122 88,76 110,76" fill="none" stroke="#0B4F9F" stroke-width="14" stroke-linejoin="round" />
+    <polygon points="110,28 146,28 146,76 168,76 128,122 88,76 110,76" fill="url(#arrowFillL)" stroke="#38E8FF" stroke-width="5" stroke-linejoin="round" />
+  </g>
+
+  <text x="172" y="106" font-family="Segoe UI Variable Display, Segoe UI, sans-serif" font-size="78" font-weight="700" letter-spacing="-1.5" fill="#1E293B">Nunute</text>
+</svg>

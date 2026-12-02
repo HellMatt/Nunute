@@ -1,0 +1,15 @@
+# Dossiers de compilation et publication USB
+bin/
+obj/
+publish-usb/
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Données d'exécution locales
+icons-cache/
+history.log
+lang/
