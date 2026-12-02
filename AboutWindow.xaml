@@ -27,7 +27,7 @@
                     <TextBlock Text="Nunute"
                                FontSize="22"
                                FontWeight="Bold" />
-                    <TextBlock Text="Version 1.0.0 — .NET 8 WPF Portable"
+                    <TextBlock Text="Version 1.0.1 — .NET 8 WPF Portable"
                                FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}" />
                 </StackPanel>
