@@ -3,15 +3,18 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource about_title}"
         Icon="Assets/app.ico"
-        Width="540" Height="420"
+        Width="560"
+        SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}">
     <DockPanel Margin="18">
-        <Button DockPanel.Dock="Bottom"
+        <Button x:Name="CloseBtn"
+                DockPanel.Dock="Bottom"
                 Content="{DynamicResource settings_close_btn}"
                 HorizontalAlignment="Right"
+                Margin="0,12,0,0"
                 Padding="16,5"
                 IsDefault="True"
                 IsCancel="True"
@@ -27,7 +30,7 @@
                     <TextBlock Text="Nunute"
                                FontSize="22"
                                FontWeight="Bold" />
-                    <TextBlock Text="Version 1.1.1 — .NET 8 WPF Portable"
+                    <TextBlock x:Name="VersionSubtitleText"
                                FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}" />
                 </StackPanel>
@@ -35,14 +38,15 @@
 
             <TextBlock Text="{DynamicResource about_subtitle}"
                        TextWrapping="Wrap"
-                       Margin="0,0,0,14" />
+                       Margin="0,0,0,12" />
 
+            <!-- Bloc informations système -->
             <Border Background="{DynamicResource CardBgBrush}"
                     BorderBrush="{DynamicResource CardBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="5"
                     Padding="10"
-                    Margin="0,0,0,12">
+                    Margin="0,0,0,10">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource about_winget_status_label}"
                                FontWeight="SemiBold"
@@ -58,6 +62,54 @@
                                FontSize="11.5"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Bloc mise à jour GitHub Releases -->
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="5"
+                    Padding="10"
+                    Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource about_update_header}"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,6" />
+
+                    <DockPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <Button x:Name="CheckUpdateBtn"
+                                    Content="{DynamicResource about_check_update_btn}"
+                                    Padding="9,4"
+                                    Margin="6,0,0,0"
+                                    Click="OnCheckUpdateClick" />
+                            <Button x:Name="OpenReleaseBtn"
+                                    Content="{DynamicResource about_open_release_btn}"
+                                    Padding="9,4"
+                                    Margin="6,0,0,0"
+                                    Visibility="Collapsed"
+                                    Click="OnOpenReleaseClick" />
+                            <Button x:Name="InstallUpdateBtn"
+                                    Content="{DynamicResource about_install_update_btn}"
+                                    Style="{StaticResource PrimaryAccentButtonStyle}"
+                                    Padding="11,4"
+                                    Margin="6,0,0,0"
+                                    Visibility="Collapsed"
+                                    Click="OnInstallUpdateClick" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="UpdateStatusText"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </DockPanel>
+
+                    <ProgressBar x:Name="UpdateProgressBar"
+                                 Height="6"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Margin="0,8,0,0"
+                                 Visibility="Collapsed" />
                 </StackPanel>
             </Border>
 

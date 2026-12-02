@@ -17,6 +17,8 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        SelfUpdateService.CleanupOldExecutable();
+
         Cli = CliOptions.Parse(e.Args);
         Config.Load();
         Theme.ApplyTheme(Config.IsDarkMode);

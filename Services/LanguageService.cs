@@ -215,6 +215,18 @@ public class LanguageService
         ["placeholder_winget_id"] = "Identifiant Winget (ex. VideoLAN.VLC)",
         ["placeholder_icon_path"] = "Icône : URL ou chemin local (optionnel)",
         ["placeholder_configured_filter"] = "Filtrer les applications configurées...",
+		["about_update_header"] = "Mise à jour de Nunute (GitHub Releases) :",
+        ["about_update_checking"] = "Recherche d'une nouvelle version sur GitHub...",
+        ["about_update_up_to_date"] = "Nunute est à jour (v{0}).",
+        ["about_update_available"] = "Nouvelle version disponible : v{0} (actuelle : v{1})",
+        ["about_update_no_asset"] = "Version v{0} détectée sur GitHub (aucun .exe attaché).",
+        ["about_update_error"] = "Impossible de vérifier les mises à jour : {0}",
+        ["about_check_update_btn"] = "Vérifier",
+        ["about_install_update_btn"] = "Mettre à jour",
+        ["about_open_release_btn"] = "GitHub",
+        ["about_update_downloading"] = "Téléchargement de la mise à jour... {0:0}%",
+        ["about_update_restart_title"] = "Mise à jour installée",
+        ["about_update_restart_prompt"] = "Nunute v{0} a été téléchargé avec succès.\n\nVoulez-vous redémarrer l'application maintenant ?",
         ["ctx_open_settings"] = "Modifier dans les paramètres"
     };
 
@@ -340,6 +352,18 @@ public class LanguageService
         ["placeholder_winget_id"] = "Winget ID (e.g. VideoLAN.VLC)",
         ["placeholder_icon_path"] = "Icon: URL or local path (optional)",
         ["placeholder_configured_filter"] = "Filter configured applications...",
+		["about_update_header"] = "Nunute Update (GitHub Releases):",
+        ["about_update_checking"] = "Checking GitHub for updates...",
+        ["about_update_up_to_date"] = "Nunute is up to date (v{0}).",
+        ["about_update_available"] = "New version available: v{0} (current: v{1})",
+        ["about_update_no_asset"] = "Version v{0} found on GitHub (no .exe asset attached).",
+        ["about_update_error"] = "Unable to check for updates: {0}",
+        ["about_check_update_btn"] = "Check",
+        ["about_install_update_btn"] = "Update now",
+        ["about_open_release_btn"] = "GitHub",
+        ["about_update_downloading"] = "Downloading update... {0:0}%",
+        ["about_update_restart_title"] = "Update Installed",
+        ["about_update_restart_prompt"] = "Nunute v{0} has been downloaded successfully.\n\nDo you want to restart the application now?",
         ["ctx_open_settings"] = "Edit in Settings"
     };
 }

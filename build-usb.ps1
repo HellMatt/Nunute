@@ -1,5 +1,7 @@
 param(
-    [string]$Version
+    [string]$Version,
+    [switch]$Release,
+    [string]$Message
 )
 
 $ErrorActionPreference = "Stop"
@@ -8,6 +10,20 @@ Set-Location $PSScriptRoot
 $CsprojPath = Join-Path $PSScriptRoot "Nunute.csproj"
 $AboutPath  = Join-Path $PSScriptRoot "AboutWindow.xaml"
 $OutputDir  = Join-Path $PSScriptRoot "publish-usb"
+
+function Invoke-Git {
+    param([string[]]$GitArgs)
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & git @GitArgs
+        if ($LASTEXITCODE -ne 0) {
+            throw "La commande 'git $($GitArgs -join ' ')' a échoué (code $LASTEXITCODE)."
+        }
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
+}
 
 if (-not (Test-Path $CsprojPath)) {
     Write-Host "Fichier introuvable : $CsprojPath" -ForegroundColor Red
@@ -90,15 +106,65 @@ $ExePath = Join-Path $OutputDir "Nunute.exe"
 $SizeMo = [math]::Round((Get-Item $ExePath).Length / 1MB, 1)
 
 Write-Host ""
-Write-Host "Publication v$targetVersion terminée avec succès ($SizeMo Mo) :" -ForegroundColor Green
+Write-Host "Publication locale v$targetVersion terminée avec succès ($SizeMo Mo) :" -ForegroundColor Green
 Write-Host " -> $ExePath" -ForegroundColor White
 
-if ($versionChanged) {
+# Publication automatique sur GitHub (commit + tag + push) si -Release est spécifié
+if ($Release) {
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+        Write-Host "Git n'est pas disponible dans le PATH." -ForegroundColor Red
+        exit 1
+    }
+
+    $tagName = "v$targetVersion"
+    $releaseMsg = if ([string]::IsNullOrWhiteSpace($Message)) { "Release $tagName" } else { $Message.Trim() }
+
     Write-Host ""
-    Write-Host "Pour publier cette version sur GitHub :" -ForegroundColor Cyan
-    Write-Host "  git add Nunute.csproj AboutWindow.xaml" -ForegroundColor Gray
-    Write-Host "  git commit -m `"Bump version to v$targetVersion`"" -ForegroundColor Gray
-    Write-Host "  git push origin main" -ForegroundColor Gray
-    Write-Host "  git tag -a v$targetVersion -m `"Release v$targetVersion`"" -ForegroundColor Gray
-    Write-Host "  git push origin v$targetVersion" -ForegroundColor Gray
+    Write-Host "=== Publication GitHub ($tagName) ===" -ForegroundColor Cyan
+
+    Invoke-Git @("add", "-A")
+
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & git diff --cached --quiet
+    $hasStagedChanges = ($LASTEXITCODE -ne 0)
+    $ErrorActionPreference = $prevPref
+
+    if ($hasStagedChanges) {
+        Invoke-Git @("commit", "-m", $releaseMsg)
+    } else {
+        Write-Host "Aucune nouvelle modification à commiter, poursuite vers le push..." -ForegroundColor DarkGray
+    }
+
+    Invoke-Git @("push", "origin", "main")
+
+    # Remplace le tag s'il existait déjà localement ou sur origin
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $localTagExists = (& git tag -l $tagName)
+    $remoteTagExists = (& git ls-remote --tags origin "refs/tags/$tagName")
+    $ErrorActionPreference = $prevPref
+
+    if (-not [string]::IsNullOrWhiteSpace($localTagExists)) {
+        Write-Host "Suppression de l'ancien tag local $tagName..." -ForegroundColor Yellow
+        Invoke-Git @("tag", "-d", $tagName)
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($remoteTagExists)) {
+        Write-Host "Suppression de l'ancien tag distant $tagName..." -ForegroundColor Yellow
+        Invoke-Git @("push", "origin", ":refs/tags/$tagName")
+    }
+
+    Invoke-Git @("tag", "-a", $tagName, "-m", $releaseMsg)
+    Invoke-Git @("push", "origin", $tagName)
+
+    Write-Host ""
+    Write-Host "Release $tagName envoyée sur GitHub !" -ForegroundColor Green
+    Write-Host " -> Workflow : https://github.com/HellMatt/Nunute/actions" -ForegroundColor White
+    Write-Host " -> Releases : https://github.com/HellMatt/Nunute/releases" -ForegroundColor White
+}
+elseif ($versionChanged) {
+    Write-Host ""
+    Write-Host "Pour publier cette version sur GitHub, relancez avec -Release :" -ForegroundColor Cyan
+    Write-Host "  .\build-usb.ps1 -Version $targetVersion -Release" -ForegroundColor Gray
 }
