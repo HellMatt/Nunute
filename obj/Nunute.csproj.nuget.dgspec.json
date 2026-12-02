@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "E:\\Claude\\Nunute\\Nunute.csproj": {}
+    "E:\\Nunute\\Nunute.csproj": {}
   },
   "projects": {
-    "E:\\Claude\\Nunute\\Nunute.csproj": {
+    "E:\\Nunute\\Nunute.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "E:\\Claude\\Nunute\\Nunute.csproj",
+        "projectUniqueName": "E:\\Nunute\\Nunute.csproj",
         "projectName": "Nunute",
-        "projectPath": "E:\\Claude\\Nunute\\Nunute.csproj",
+        "projectPath": "E:\\Nunute\\Nunute.csproj",
         "packagesPath": "C:\\Users\\matth\\.nuget\\packages\\",
-        "outputPath": "E:\\Claude\\Nunute\\obj\\",
+        "outputPath": "E:\\Nunute\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\matth\\AppData\\Roaming\\NuGet\\NuGet.Config"
