@@ -1,5 +1,9 @@
 using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Nunute.Models;
 
@@ -11,6 +15,11 @@ public class WingetService
 {
     private const int ExitCodeNoApplicableUpdate = unchecked((int)0x8A15002B);
     private const int ExitCodeAlreadyInstalled = unchecked((int)0x8A150061);
+
+    private const string WingetLatestReleaseApi = "https://api.github.com/repos/microsoft/winget-cli/releases/latest";
+    private const string WingetFallbackBundleUrl = "https://aka.ms/getwinget";
+    private const string VcLibsX64Url = "https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx";
+    private const string UiXamlNugetUrl = "https://www.nuget.org/api/v2/package/Microsoft.UI.Xaml/2.8.6";
 
     public async Task<bool> IsWingetAvailableAsync(CancellationToken ct = default)
     {
@@ -30,6 +39,194 @@ public class WingetService
         {
             return null;
         }
+    }
+
+    public async Task<bool> InstallWingetAutomaticallyAsync(
+        Action<string>? onOutput = null,
+        CancellationToken ct = default)
+    {
+        void Log(string msg)
+        {
+            App.Logs.Info(msg);
+            onOutput?.Invoke(msg);
+        }
+
+        // 1. Tentative rapide hors-ligne (si DesktopAppInstaller est déjà préinstallé sur l'image Windows)
+        Log("[WinGet Setup] Vérification d'un paquet système préinstallé...");
+        int regCode = await RunPowerShellCommandAsync(
+            "Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop",
+            onOutput,
+            ct);
+
+        if (regCode == 0 && await IsWingetAvailableAsync(ct))
+        {
+            Log("[WinGet Setup] WinGet enregistré avec succès depuis le système.");
+            return true;
+        }
+
+        // 2. Téléchargement autonome des dépendances + Microsoft.DesktopAppInstaller.msixbundle
+        string tempDir = Path.Combine(Path.GetTempPath(), $"Nunute-WingetSetup-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(4) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Nunute-Portable/1.0");
+
+            string vcLibsPath = Path.Combine(tempDir, "Microsoft.VCLibs.x64.14.00.Desktop.appx");
+            Log("[WinGet Setup] Téléchargement de Microsoft.VCLibs (x64)...");
+            await DownloadFileAsync(http, VcLibsX64Url, vcLibsPath, ct);
+
+            string uiXamlZipPath = Path.Combine(tempDir, "Microsoft.UI.Xaml.2.8.6.zip");
+            string uiXamlExtractDir = Path.Combine(tempDir, "uixaml");
+            Log("[WinGet Setup] Téléchargement de Microsoft.UI.Xaml 2.8...");
+            await DownloadFileAsync(http, UiXamlNugetUrl, uiXamlZipPath, ct);
+
+            ZipFile.ExtractToDirectory(uiXamlZipPath, uiXamlExtractDir, overwriteFiles: true);
+            string? uiXamlAppxPath = Directory
+                .EnumerateFiles(uiXamlExtractDir, "*x64*.appx", SearchOption.AllDirectories)
+                .FirstOrDefault();
+
+            string msixBundleUrl = await ResolveLatestWingetBundleUrlAsync(http, ct);
+            string msixBundlePath = Path.Combine(tempDir, "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle");
+            Log("[WinGet Setup] Téléchargement de Microsoft.DesktopAppInstaller (.msixbundle)...");
+            await DownloadFileAsync(http, msixBundleUrl, msixBundlePath, ct);
+
+            Log("[WinGet Setup] Installation des paquets AppX via PowerShell...");
+            var psBuilder = new StringBuilder();
+            psBuilder.AppendLine("$ErrorActionPreference = 'Stop'");
+            psBuilder.AppendLine($"try {{ Add-AppxPackage -Path '{EscapePsPath(vcLibsPath)}' -ErrorAction SilentlyContinue }} catch {{}}");
+            if (!string.IsNullOrWhiteSpace(uiXamlAppxPath))
+                psBuilder.AppendLine($"try {{ Add-AppxPackage -Path '{EscapePsPath(uiXamlAppxPath)}' -ErrorAction SilentlyContinue }} catch {{}}");
+            psBuilder.AppendLine($"Add-AppxPackage -Path '{EscapePsPath(msixBundlePath)}' -ForceApplicationShutdown -ErrorAction Stop");
+
+            int installCode = await RunPowerShellCommandAsync(psBuilder.ToString(), onOutput, ct);
+            if (installCode != 0)
+            {
+                Log($"[WinGet Setup] Échec Add-AppxPackage (code {installCode}).");
+                return false;
+            }
+
+            await Task.Delay(1200, ct);
+            bool available = await IsWingetAvailableAsync(ct);
+            Log(available
+                ? "[WinGet Setup] WinGet est maintenant installé et opérationnel."
+                : "[WinGet Setup] Paquet installé mais commande winget non encore détectée.");
+
+            return available;
+        }
+        catch (Exception ex)
+        {
+            Log($"[WinGet Setup] Erreur : {ex.Message}");
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+            catch
+            {
+                // Ignoré
+            }
+        }
+    }
+
+    private static string EscapePsPath(string path) => path.Replace("'", "''");
+
+    private static async Task<string> ResolveLatestWingetBundleUrlAsync(HttpClient http, CancellationToken ct)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, WingetLatestReleaseApi);
+            req.Headers.Accept.ParseAdd("application/vnd.github+json");
+            using HttpResponseMessage resp = await http.SendAsync(req, ct);
+            if (!resp.IsSuccessStatusCode)
+                return WingetFallbackBundleUrl;
+
+            string json = await resp.Content.ReadAsStringAsync(ct);
+            using JsonDocument doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("assets", out JsonElement assets) &&
+                assets.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement asset in assets.EnumerateArray())
+                {
+                    string name = asset.TryGetProperty("name", out JsonElement nameEl)
+                        ? (nameEl.GetString() ?? string.Empty)
+                        : string.Empty;
+
+                    if (name.EndsWith(".msixbundle", StringComparison.OrdinalIgnoreCase) &&
+                        asset.TryGetProperty("browser_download_url", out JsonElement urlEl))
+                    {
+                        string? url = urlEl.GetString();
+                        if (!string.IsNullOrWhiteSpace(url))
+                            return url;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Repli sur aka.ms/getwinget
+        }
+
+        return WingetFallbackBundleUrl;
+    }
+
+    private static async Task DownloadFileAsync(
+        HttpClient http,
+        string url,
+        string destinationPath,
+        CancellationToken ct)
+    {
+        using HttpResponseMessage response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
+
+        await using Stream input = await response.Content.ReadAsStreamAsync(ct);
+        await using var output = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+        await input.CopyToAsync(output, ct);
+    }
+
+    private static async Task<int> RunPowerShellCommandAsync(
+        string script,
+        Action<string>? onOutput,
+        CancellationToken ct)
+    {
+        string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var psi = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        using var process = new Process { StartInfo = psi };
+        if (!process.Start())
+            return -1;
+
+        void Handle(string? line)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+                return;
+            string clean = line.Trim();
+            App.Logs.Info(clean);
+            onOutput?.Invoke(clean);
+        }
+
+        process.OutputDataReceived += (_, e) => Handle(e.Data);
+        process.ErrorDataReceived += (_, e) => Handle(e.Data);
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        await process.WaitForExitAsync(ct);
+        return process.ExitCode;
     }
 
     public async Task<List<WingetSearchResult>> GetInstalledAppsAsync(CancellationToken ct = default)

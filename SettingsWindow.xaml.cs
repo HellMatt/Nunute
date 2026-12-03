@@ -19,6 +19,8 @@ public partial class SettingsWindow : Window
         RefreshConfiguredGrid();
     }
 
+    private string Res(string key, string fallback) => TryFindResource(key) as string ?? fallback;
+
     private void RefreshCategories()
     {
         var categories = App.Config.Apps
@@ -52,6 +54,19 @@ public partial class SettingsWindow : Window
 
         ConfiguredAppsGrid.ItemsSource = null;
         ConfiguredAppsGrid.ItemsSource = items.ToList();
+        UpdateConfiguredSelectionButtons();
+    }
+
+    private void UpdateConfiguredSelectionButtons()
+    {
+        if (DeleteAppBtn is null || SaveEditBtn is null)
+            return;
+
+        int count = ConfiguredAppsGrid.SelectedItems.Count;
+        string deleteBase = Res("settings_delete_btn", "Delete");
+        DeleteAppBtn.Content = count > 1 ? $"{deleteBase} ({count})" : deleteBase;
+        DeleteAppBtn.IsEnabled = count > 0;
+        SaveEditBtn.IsEnabled = count == 1;
     }
 
     private static string GetSelectedScopeTag(ComboBox combo) =>
@@ -77,7 +92,7 @@ public partial class SettingsWindow : Window
         int count = SearchResultsGrid.SelectedItems.Count;
         if (count > 1)
         {
-            string fmt = TryFindResource("settings_add_selected_btn") as string ?? "Add selected ({0})";
+            string fmt = Res("settings_add_selected_btn", "Add selected ({0})");
             AddSelectedResultsBtn.Content = string.Format(fmt, count);
             AddSelectedResultsBtn.Visibility = Visibility.Visible;
         }
@@ -141,8 +156,7 @@ public partial class SettingsWindow : Window
             RefreshConfiguredGrid();
         }
 
-        string fmt = TryFindResource("settings_batch_added") as string
-                     ?? "{0} application(s) added ({1} already present).";
+        string fmt = Res("settings_batch_added", "{0} application(s) added ({1} already present).");
         MessageBox.Show(this, string.Format(fmt, added, skipped), Title, MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -271,20 +285,55 @@ public partial class SettingsWindow : Window
 
     private void OnConfiguredAppSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (ConfiguredAppsGrid.SelectedItem is not AppEntry app)
+        UpdateConfiguredSelectionButtons();
+
+        if (ConfiguredAppsGrid.SelectedItems.Count != 1 || ConfiguredAppsGrid.SelectedItem is not AppEntry app)
+        {
+            ClearEditFields();
             return;
+        }
 
         EditNameBox.Text = app.Name;
         SelectedCategoryCombo.Text = app.Category;
+        EditWingetIdBox.Text = app.WingetId;
         SelectScopeByTag(EditScopeCombo, app.Scope);
         EditOverrideBox.Text = app.OverrideArgs;
         EditIconPathBox.Text = app.IconPath;
     }
 
+    private void ClearEditFields()
+    {
+        EditNameBox.Clear();
+        EditWingetIdBox.Clear();
+        EditScopeCombo.SelectedIndex = 0;
+        EditOverrideBox.Clear();
+        EditIconPathBox.Clear();
+    }
+
     private void OnSaveEditClick(object sender, RoutedEventArgs e)
     {
-        if (ConfiguredAppsGrid.SelectedItem is not AppEntry app)
+        if (ConfiguredAppsGrid.SelectedItems.Count != 1 || ConfiguredAppsGrid.SelectedItem is not AppEntry app)
             return;
+
+        string newId = EditWingetIdBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(newId))
+            return;
+
+        bool duplicateId = App.Config.Apps.Any(a =>
+            !ReferenceEquals(a, app) &&
+            string.Equals(a.WingetId, newId, StringComparison.OrdinalIgnoreCase));
+
+        if (duplicateId)
+        {
+            string msg = string.Format(
+                Res("settings_duplicate_id_warning", "The Winget ID '{0}' is already assigned to another application."),
+                newId);
+            MessageBox.Show(this, msg, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        bool idOrIconChanged = !string.Equals(app.WingetId, newId, StringComparison.OrdinalIgnoreCase) ||
+                               !string.Equals(app.IconPath, EditIconPathBox.Text.Trim(), StringComparison.OrdinalIgnoreCase);
 
         if (!string.IsNullOrWhiteSpace(EditNameBox.Text))
             app.Name = EditNameBox.Text.Trim();
@@ -292,10 +341,13 @@ public partial class SettingsWindow : Window
         if (!string.IsNullOrWhiteSpace(SelectedCategoryCombo.Text))
             app.Category = SelectedCategoryCombo.Text.Trim();
 
+        app.WingetId = newId;
         app.Scope = GetSelectedScopeTag(EditScopeCombo);
         app.OverrideArgs = EditOverrideBox.Text.Trim();
         app.IconPath = EditIconPathBox.Text.Trim();
-        app.Icon = null;
+
+        if (idOrIconChanged)
+            app.Icon = null;
 
         App.Config.Save();
         RefreshCategories();
@@ -304,15 +356,24 @@ public partial class SettingsWindow : Window
 
     private void OnDeleteAppClick(object sender, RoutedEventArgs e)
     {
-        if (ConfiguredAppsGrid.SelectedItem is not AppEntry app)
+        var selectedApps = ConfiguredAppsGrid.SelectedItems.OfType<AppEntry>().ToList();
+        if (selectedApps.Count == 0)
             return;
 
-        App.Config.Apps.Remove(app);
+        if (selectedApps.Count > 1)
+        {
+            string confirm = string.Format(
+                Res("settings_delete_multi_confirm", "Are you sure you want to delete the {0} selected applications?"),
+                selectedApps.Count);
+            if (MessageBox.Show(this, confirm, Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+        }
+
+        foreach (AppEntry app in selectedApps)
+            App.Config.Apps.Remove(app);
+
         App.Config.Save();
-        EditNameBox.Clear();
-        EditScopeCombo.SelectedIndex = 0;
-        EditOverrideBox.Clear();
-        EditIconPathBox.Clear();
+        ClearEditFields();
         RefreshCategories();
         RefreshConfiguredGrid();
     }

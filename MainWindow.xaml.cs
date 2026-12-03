@@ -23,7 +23,54 @@ public partial class MainWindow : Window
         NotInstalled
     }
 
+    private sealed record RuntimePackageItem(string Name, string WingetId, string Scope = "machine");
+
     private const double TwoColumnMinWidth = 860;
+
+    private static readonly IReadOnlyList<RuntimePackageItem> DotNetRuntimes = new[]
+    {
+        new RuntimePackageItem(".NET Desktop Runtime 10 (LTS)", "Microsoft.DotNet.DesktopRuntime.10"),
+        new RuntimePackageItem(".NET Desktop Runtime 9", "Microsoft.DotNet.DesktopRuntime.9"),
+        new RuntimePackageItem(".NET Desktop Runtime 8 (LTS)", "Microsoft.DotNet.DesktopRuntime.8"),
+        new RuntimePackageItem(".NET Desktop Runtime 6 (Legacy)", "Microsoft.DotNet.DesktopRuntime.6"),
+        new RuntimePackageItem(".NET SDK 8 (LTS)", "Microsoft.DotNet.SDK.8"),
+        new RuntimePackageItem(".NET Framework 4.8.1 Developer Pack", "Microsoft.DotNet.Framework.DeveloperPack_4")
+    };
+
+    private static readonly IReadOnlyList<RuntimePackageItem> VcppRuntimes = new[]
+    {
+        new RuntimePackageItem("VC++ 2015–2022 Redistributable (x64)", "Microsoft.VCRedist.2015+.x64"),
+        new RuntimePackageItem("VC++ 2015–2022 Redistributable (x86)", "Microsoft.VCRedist.2015+.x86"),
+        new RuntimePackageItem("VC++ 2013 Redistributable (x64)", "Microsoft.VCRedist.2013.x64"),
+        new RuntimePackageItem("VC++ 2013 Redistributable (x86)", "Microsoft.VCRedist.2013.x86"),
+        new RuntimePackageItem("VC++ 2012 Redistributable (x64)", "Microsoft.VCRedist.2012.x64"),
+        new RuntimePackageItem("VC++ 2012 Redistributable (x86)", "Microsoft.VCRedist.2012.x86"),
+        new RuntimePackageItem("VC++ 2010 Redistributable (x64)", "Microsoft.VCRedist.2010.x64"),
+        new RuntimePackageItem("VC++ 2010 Redistributable (x86)", "Microsoft.VCRedist.2010.x86"),
+        new RuntimePackageItem("VC++ 2008 Redistributable (x64)", "Microsoft.VCRedist.2008.x64"),
+        new RuntimePackageItem("VC++ 2008 Redistributable (x86)", "Microsoft.VCRedist.2008.x86"),
+        new RuntimePackageItem("VC++ 2005 Redistributable (x64)", "Microsoft.VCRedist.2005.x64"),
+        new RuntimePackageItem("VC++ 2005 Redistributable (x86)", "Microsoft.VCRedist.2005.x86")
+    };
+
+    private static readonly IReadOnlyList<RuntimePackageItem> SystemRedistRuntimes = new[]
+    {
+        new RuntimePackageItem("DirectX End-User Runtime (Jun 2010)", "Microsoft.DirectX"),
+        new RuntimePackageItem("Microsoft Edge WebView2 Runtime", "Microsoft.EdgeWebView2Runtime"),
+        new RuntimePackageItem("OpenAL (Audio Runtime)", "OpenAL.OpenAL"),
+        new RuntimePackageItem("NVIDIA PhysX System Software", "Nvidia.PhysX"),
+        new RuntimePackageItem("XNA Framework Redistributable 4.0", "Microsoft.XNARedist")
+    };
+
+    private static readonly IReadOnlyList<RuntimePackageItem> JavaRuntimes = new[]
+    {
+        new RuntimePackageItem("Eclipse Temurin JRE 21 (LTS)", "EclipseAdoptium.Temurin.21.JRE"),
+        new RuntimePackageItem("Eclipse Temurin JRE 17 (LTS)", "EclipseAdoptium.Temurin.17.JRE"),
+        new RuntimePackageItem("Eclipse Temurin JRE 11 (LTS)", "EclipseAdoptium.Temurin.11.JRE"),
+        new RuntimePackageItem("Eclipse Temurin JRE 8 (LTS)", "EclipseAdoptium.Temurin.8.JRE"),
+        new RuntimePackageItem("Oracle Java Runtime Environment (JRE 8)", "Oracle.JavaRuntimeEnvironment"),
+        new RuntimePackageItem("Microsoft Build of OpenJDK 21", "Microsoft.OpenJDK.21")
+    };
 
     private readonly WingetService _winget = new();
     private readonly IconService _icons = new();
@@ -67,6 +114,11 @@ public partial class MainWindow : Window
         {
             _ = CheckAppUpdateBadgeAsync();
             await VerifyWingetAsync();
+
+            if (!_wingetAvailable)
+            {
+                await AutoInstallWingetAsync();
+            }
 
             if (_wingetAvailable)
             {
@@ -179,15 +231,85 @@ public partial class MainWindow : Window
             group.IsExpanded = !group.IsExpanded;
     }
 
+    private void OnCollapseAllClick(object sender, RoutedEventArgs e)
+    {
+        foreach (CategoryGroup group in _currentGroups)
+            group.IsExpanded = false;
+    }
+
+    private void OnExpandAllClick(object sender, RoutedEventArgs e)
+    {
+        foreach (CategoryGroup group in _currentGroups)
+            group.IsExpanded = true;
+    }
+
     private async Task VerifyWingetAsync()
     {
         _wingetAvailable = await _winget.IsWingetAvailableAsync();
         WingetWarningBanner.Visibility = _wingetAvailable ? Visibility.Collapsed : Visibility.Visible;
+        if (!_wingetAvailable && WingetBannerText is not null)
+            WingetBannerText.Text = Res("winget_missing_banner");
         UpdateActionButtons();
+    }
+
+    private async Task<bool> AutoInstallWingetAsync()
+    {
+        if (_isBusy)
+            return _wingetAvailable;
+
+        _isBusy = true;
+        UpdateActionButtons();
+
+        WingetWarningBanner.Visibility = Visibility.Visible;
+        WingetBannerText.Text = Res("winget_auto_installing_banner");
+        InstallWingetBtn.IsEnabled = false;
+        RetryWingetBtn.IsEnabled = false;
+
+        StatusText.Text = Res("winget_auto_installing_banner");
+        ActionProgress.IsIndeterminate = true;
+        ActionProgress.Visibility = Visibility.Visible;
+        LiveLogDrawer.Visibility = Visibility.Visible;
+        LiveLogIndicator.Visibility = Visibility.Visible;
+
+        try
+        {
+            bool installed = await _winget.InstallWingetAutomaticallyAsync(line =>
+                Dispatcher.InvokeAsync(() => AppendLiveLog(line)));
+
+            await VerifyWingetAsync();
+
+            if (_wingetAvailable || installed)
+            {
+                StatusText.Text = Res("winget_auto_install_success");
+                return true;
+            }
+
+            WingetBannerText.Text = Res("winget_missing_banner");
+            StatusText.Text = Res("winget_missing_banner");
+            return false;
+        }
+        finally
+        {
+            _isBusy = false;
+            ActionProgress.IsIndeterminate = false;
+            ActionProgress.Visibility = Visibility.Collapsed;
+            LiveLogIndicator.Visibility = Visibility.Collapsed;
+            InstallWingetBtn.IsEnabled = true;
+            RetryWingetBtn.IsEnabled = true;
+            UpdateActionButtons();
+        }
     }
 
     private async void OnInstallWingetClick(object sender, RoutedEventArgs e)
     {
+        bool ok = await AutoInstallWingetAsync();
+        if (ok)
+        {
+            await ScanAppsAsync();
+            _ = LoadSizesAsync();
+            return;
+        }
+
         try
         {
             Process.Start(new ProcessStartInfo
@@ -204,8 +326,6 @@ public partial class MainWindow : Window
                 UseShellExecute = true
             });
         }
-
-        await Task.CompletedTask;
     }
 
     private async void OnRetryWingetCheckClick(object sender, RoutedEventArgs e)
@@ -216,6 +336,81 @@ public partial class MainWindow : Window
             await ScanAppsAsync();
             _ = LoadSizesAsync();
         }
+    }
+
+    private void OnAdvancedMenuClick(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu();
+        bool canRun = !_isBusy && _wingetAvailable;
+
+        MenuItem BuildRuntimeSubmenu(string headerKey, IReadOnlyList<RuntimePackageItem> packages)
+        {
+            var parent = new MenuItem
+            {
+                Header = Res(headerKey),
+                IsEnabled = canRun
+            };
+
+            string packFmt = Res("advanced_install_pack");
+            var installAllItem = new MenuItem
+            {
+                Header = string.Format(packFmt, packages.Count),
+                FontWeight = FontWeights.SemiBold
+            };
+            installAllItem.Click += async (_, _) => await InstallRuntimePackagesAsync(packages);
+            parent.Items.Add(installAllItem);
+            parent.Items.Add(new Separator());
+
+            foreach (RuntimePackageItem pkg in packages)
+            {
+                var item = new MenuItem
+                {
+                    Header = pkg.Name,
+                    ToolTip = pkg.WingetId
+                };
+                RuntimePackageItem captured = pkg;
+                item.Click += async (_, _) => await InstallRuntimePackagesAsync(new[] { captured });
+                parent.Items.Add(item);
+            }
+
+            return parent;
+        }
+
+        menu.Items.Add(BuildRuntimeSubmenu("advanced_group_dotnet", DotNetRuntimes));
+        menu.Items.Add(BuildRuntimeSubmenu("advanced_group_vcpp", VcppRuntimes));
+        menu.Items.Add(BuildRuntimeSubmenu("advanced_group_redist", SystemRedistRuntimes));
+        menu.Items.Add(BuildRuntimeSubmenu("advanced_group_java", JavaRuntimes));
+
+        AdvancedBtn.ContextMenu = menu;
+        menu.PlacementTarget = AdvancedBtn;
+        menu.IsOpen = true;
+    }
+
+    private async Task InstallRuntimePackagesAsync(IReadOnlyList<RuntimePackageItem> packages)
+    {
+        if (_isBusy || !_wingetAvailable || packages.Count == 0)
+            return;
+
+        List<AppEntry> targets = packages
+            .Select(p =>
+            {
+                AppEntry? existing = _allApps.FirstOrDefault(a =>
+                    string.Equals(a.WingetId, p.WingetId, StringComparison.OrdinalIgnoreCase));
+
+                if (existing is not null)
+                    return existing;
+
+                return new AppEntry
+                {
+                    Name = p.Name,
+                    WingetId = p.WingetId,
+                    Scope = p.Scope,
+                    Status = WingetStatus.NotInstalled
+                };
+            })
+            .ToList();
+
+        await RunBatchAsync(targets, uninstall: false, silent: true, showSummaryDialog: true);
     }
 
     private async Task ScanAppsAsync()

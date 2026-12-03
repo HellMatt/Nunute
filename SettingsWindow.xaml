@@ -4,8 +4,8 @@
         xmlns:local="clr-namespace:Nunute"
         Title="{DynamicResource settings_title}"
         Icon="Assets/app.ico"
-        Width="1020" Height="660"
-        MinWidth="840" MinHeight="540"
+        Width="1060" Height="660"
+        MinWidth="860" MinHeight="540"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}">
@@ -162,14 +162,15 @@
                          VerticalContentAlignment="Center"
                          TextChanged="OnConfiguredFilterChanged" />
 
-                <!-- Barre d'édition -->
+                <!-- Barre d'édition complète (avec ID Winget) -->
                 <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.1*" />
-                        <ColumnDefinition Width="135" />
-                        <ColumnDefinition Width="125" />
-                        <ColumnDefinition Width="1.1*" />
-                        <ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition Width="1.05*" />
+                        <ColumnDefinition Width="130" />
+                        <ColumnDefinition Width="1.2*" />
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="1*" />
+                        <ColumnDefinition Width="1*" />
                         <ColumnDefinition Width="32" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -189,8 +190,15 @@
                               Margin="0,0,6,0"
                               VerticalContentAlignment="Center" />
 
+                    <TextBox x:Name="EditWingetIdBox"
+                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_winget_id}"
+                             Grid.Column="2"
+                             Padding="6,4"
+                             Margin="0,0,6,0"
+                             VerticalContentAlignment="Center" />
+
                     <ComboBox x:Name="EditScopeCombo"
-                              Grid.Column="2"
+                              Grid.Column="3"
                               SelectedIndex="0"
                               Padding="4,3"
                               Margin="0,0,6,0"
@@ -202,33 +210,33 @@
 
                     <TextBox x:Name="EditOverrideBox"
                              local:WatermarkHelper.Watermark="{DynamicResource placeholder_override_args}"
-                             Grid.Column="3"
+                             Grid.Column="4"
                              Padding="6,4"
                              Margin="0,0,6,0"
                              VerticalContentAlignment="Center" />
 
                     <TextBox x:Name="EditIconPathBox"
                              local:WatermarkHelper.Watermark="{DynamicResource placeholder_icon_path}"
-                             Grid.Column="4"
+                             Grid.Column="5"
                              Padding="6,4"
                              Margin="0,0,4,0"
                              VerticalContentAlignment="Center" />
 
-                    <Button Grid.Column="5"
+                    <Button Grid.Column="6"
                             Content="..."
                             Padding="0,4"
                             Margin="0,0,6,0"
                             Click="OnBrowseEditIconClick" />
 
                     <Button x:Name="SaveEditBtn"
-                            Grid.Column="6"
+                            Grid.Column="7"
                             Content="{DynamicResource settings_save_btn}"
                             Padding="10,4"
                             Margin="0,0,6,0"
                             Click="OnSaveEditClick" />
 
                     <Button x:Name="DeleteAppBtn"
-                            Grid.Column="7"
+                            Grid.Column="8"
                             Content="{DynamicResource settings_delete_btn}"
                             Padding="10,4"
                             Click="OnDeleteAppClick" />
@@ -236,7 +244,7 @@
 
                 <DataGrid x:Name="ConfiguredAppsGrid"
                           AutoGenerateColumns="False"
-                          SelectionMode="Single"
+                          SelectionMode="Extended"
                           HeadersVisibility="Column"
                           GridLinesVisibility="Horizontal"
                           CanUserAddRows="False"

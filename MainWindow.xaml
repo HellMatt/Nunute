@@ -205,6 +205,16 @@
                     </StackPanel>
                 </Button>
 
+                <Button x:Name="AdvancedBtn"
+                        Padding="10,4"
+                        Margin="0,0,6,0"
+                        Click="OnAdvancedMenuClick">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{DynamicResource advanced_menu_btn}" />
+                        <TextBlock Text=" ▾" FontSize="10" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
                 <Button x:Name="AboutBtn"
                         Content="{DynamicResource about_btn}"
                         Padding="9,4"
@@ -266,15 +276,18 @@
                 Visibility="Collapsed">
             <DockPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                    <Button Content="{DynamicResource winget_install_btn}"
+                    <Button x:Name="InstallWingetBtn"
+                            Content="{DynamicResource winget_install_btn}"
                             Padding="8,3"
                             Margin="6,0,6,0"
                             Click="OnInstallWingetClick" />
-                    <Button Content="{DynamicResource winget_retry_btn}"
+                    <Button x:Name="RetryWingetBtn"
+                            Content="{DynamicResource winget_retry_btn}"
                             Padding="8,3"
                             Click="OnRetryWingetCheckClick" />
                 </StackPanel>
-                <TextBlock Text="{DynamicResource winget_missing_banner}"
+                <TextBlock x:Name="WingetBannerText"
+                           Text="{DynamicResource winget_missing_banner}"
                            Foreground="{DynamicResource WarningTextBrush}"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center"
@@ -417,7 +430,17 @@
             <Button x:Name="DeselectAllBtn"
                     Content="{DynamicResource deselect_all_btn}"
                     Padding="9,3"
+                    Margin="0,0,10,0"
                     Click="OnDeselectAllClick" />
+            <Button x:Name="CollapseAllBtn"
+                    Content="{DynamicResource collapse_all_btn}"
+                    Padding="9,3"
+                    Margin="0,0,6,0"
+                    Click="OnCollapseAllClick" />
+            <Button x:Name="ExpandAllBtn"
+                    Content="{DynamicResource expand_all_btn}"
+                    Padding="9,3"
+                    Click="OnExpandAllClick" />
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
