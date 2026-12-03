@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Microsoft.Win32;
 using Nunute.Models;
 using Nunute.Services;
 
@@ -64,6 +65,7 @@ public partial class MainWindow : Window
 
         Loaded += async (_, _) =>
         {
+            _ = CheckAppUpdateBadgeAsync();
             await VerifyWingetAsync();
 
             if (_wingetAvailable)
@@ -158,6 +160,9 @@ public partial class MainWindow : Window
         }
         else if (e.PropertyName is nameof(AppEntry.SizeBytes) or nameof(AppEntry.Status))
         {
+            foreach (CategoryGroup group in _currentGroups)
+                group.UpdateCountSummary();
+
             UpdateActionButtons();
         }
     }
@@ -166,6 +171,12 @@ public partial class MainWindow : Window
     {
         if (sender is CheckBox { DataContext: CategoryGroup group })
             group.ToggleAll();
+    }
+
+    private void OnCategoryTitleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: CategoryGroup group })
+            group.IsExpanded = !group.IsExpanded;
     }
 
     private async Task VerifyWingetAsync()
@@ -405,6 +416,8 @@ public partial class MainWindow : Window
             _ => filtered
         };
 
+        var expandedStates = _currentGroups.ToDictionary(g => g.Name, g => g.IsExpanded, StringComparer.OrdinalIgnoreCase);
+
         _currentGroups = filtered
             .GroupBy(a => string.IsNullOrWhiteSpace(a.Category) ? "Other" : a.Category, StringComparer.OrdinalIgnoreCase)
             .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
@@ -413,9 +426,11 @@ public partial class MainWindow : Window
                 var group = new CategoryGroup
                 {
                     Name = g.Key,
-                    Apps = g.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList()
+                    Apps = g.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+                    IsExpanded = !expandedStates.TryGetValue(g.Key, out bool wasExpanded) || wasExpanded
                 };
                 group.RefreshCheckState();
+                group.UpdateCountSummary();
                 return group;
             })
             .ToList();
@@ -489,7 +504,8 @@ public partial class MainWindow : Window
         bool hasText = !string.IsNullOrWhiteSpace(FilterBox?.Text);
         bool hasStatus = _statusFilter != StatusFilter.All;
         ResetFiltersBtn.IsEnabled = hasText || hasStatus;
-        ClearFilterBtn.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
+        if (ClearFilterBtn is not null)
+            ClearFilterBtn.Visibility = string.IsNullOrEmpty(FilterBox?.Text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void UpdateActionButtons()
@@ -502,9 +518,18 @@ public partial class MainWindow : Window
         bool isFr = string.Equals(App.Language.CurrentLanguage, "fr", StringComparison.OrdinalIgnoreCase);
 
         string baseCount = string.Format(Res("status_selection_count"), checkedApps.Count, _allApps.Count);
-        SelectionCountText.Text = totalBytes > 0
-            ? $"{baseCount} — {AppSizeService.FormatSize(totalBytes, isFr)}"
-            : baseCount;
+        if (checkedApps.Count > 0 && totalBytes > 0)
+        {
+            string sizeSuffixFmt = TryFindResource("main_selection_size_suffix") as string ?? " — {0} required";
+            SelectionCountText.Text = baseCount + string.Format(sizeSuffixFmt, AppSizeService.FormatSize(totalBytes, isFr));
+        }
+        else
+        {
+            SelectionCountText.Text = baseCount;
+        }
+
+        if (ExportPs1Btn is not null)
+            ExportPs1Btn.IsEnabled = !_isBusy && checkedApps.Count > 0;
 
         DownloadBtn.IsEnabled = !_isBusy && _wingetAvailable && checkedApps.Count > 0;
         UninstallBtn.IsEnabled = !_isBusy && _wingetAvailable &&
@@ -692,7 +717,7 @@ public partial class MainWindow : Window
         return dialog.ShowDialog() == true ? box.Text : null;
     }
 
-private void OnAppContextMenuOpened(object sender, RoutedEventArgs e)
+    private void OnAppContextMenuOpened(object sender, RoutedEventArgs e)
     {
         if (sender is not ContextMenu menu || menu.DataContext is not AppEntry app)
             return;
@@ -754,7 +779,11 @@ private void OnAppContextMenuOpened(object sender, RoutedEventArgs e)
         OnSettingsClick(sender, e);
     }
 
-    private void OnFilterTextChanged(object sender, TextChangedEventArgs e) => RebuildGroups();
+    private void OnFilterTextChanged(object sender, TextChangedEventArgs e)
+    {
+        ClearFilterBtn.Visibility = string.IsNullOrEmpty(FilterBox.Text) ? Visibility.Collapsed : Visibility.Visible;
+        RebuildGroups();
+    }
 
     private void OnFilterKeyDown(object sender, KeyEventArgs e)
     {
@@ -765,7 +794,11 @@ private void OnAppContextMenuOpened(object sender, RoutedEventArgs e)
         }
     }
 
-    private void OnClearFilterClick(object sender, RoutedEventArgs e) => FilterBox.Clear();
+    private void OnClearFilterClick(object sender, RoutedEventArgs e)
+    {
+        FilterBox.Clear();
+        FilterBox.Focus();
+    }
 
     private void OnStatusFilterChanged(object sender, RoutedEventArgs e)
     {
@@ -975,8 +1008,8 @@ private void OnAppContextMenuOpened(object sender, RoutedEventArgs e)
                     WingetCommandResult result = uninstall
                         ? await _winget.UninstallAsync(app.WingetId, silent, OnOutputLine, ct)
                         : (isUpgrade
-                            ? await _winget.UpgradeAsync(app.WingetId, silent, OnOutputLine, ct)
-                            : await _winget.InstallAsync(app.WingetId, silent, OnOutputLine, ct));
+                            ? await _winget.UpgradeAsync(app, silent, OnOutputLine, ct)
+                            : await _winget.InstallAsync(app, silent, OnOutputLine, ct));
 
                     sw.Stop();
 
@@ -1196,6 +1229,107 @@ private void OnAppContextMenuOpened(object sender, RoutedEventArgs e)
 
         await LoadIconsAsync();
         _ = LoadSizesAsync();
+    }
+
+    private async Task CheckAppUpdateBadgeAsync()
+    {
+        try
+        {
+            var updater = new SelfUpdateService();
+            AppUpdateInfo info = await updater.CheckForUpdateAsync();
+            if (!info.IsUpdateAvailable)
+                return;
+
+            string labelFmt = TryFindResource("main_update_badge") as string ?? "⬆ v{0}";
+            string tipFmt = TryFindResource("main_update_badge_tooltip") as string
+                            ?? "New version v{0} available on GitHub";
+
+            UpdateBadgeBtn.Content = string.Format(labelFmt, info.LatestVersion);
+            UpdateBadgeBtn.ToolTip = string.Format(tipFmt, info.LatestVersion);
+            UpdateBadgeBtn.Visibility = Visibility.Visible;
+        }
+        catch
+        {
+            // Vérification silencieuse en arrière-plan : ignorer en mode hors-ligne
+        }
+    }
+
+    private void OnUpdateBadgeClick(object sender, RoutedEventArgs e) =>
+        OnAboutClick(sender, e);
+
+    private void OnExportPs1Click(object sender, RoutedEventArgs e)
+    {
+        var selectedApps = _allApps.Where(a => a.IsChecked).ToList();
+        if (selectedApps.Count == 0)
+            return;
+
+        string profileName = ((PresetCombo.SelectedItem as AppPreset)?.Name ?? "Nunute")
+            .Replace(" ", "_");
+
+        var dialog = new SaveFileDialog
+        {
+            Title = TryFindResource("main_export_ps1_title") as string ?? "Export PowerShell script",
+            Filter = "Script PowerShell (*.ps1)|*.ps1",
+            FileName = $"Install-{profileName}-{DateTime.Now:yyyyMMdd}.ps1"
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        string scriptContent = BuildDeploymentPowerShellScript(selectedApps);
+        File.WriteAllText(dialog.FileName, scriptContent, new UTF8Encoding(true));
+
+        string doneFmt = TryFindResource("main_export_ps1_done") as string ?? "PowerShell script exported: {0}";
+        StatusText.Text = string.Format(doneFmt, Path.GetFileName(dialog.FileName));
+    }
+
+    private static string BuildDeploymentPowerShellScript(IReadOnlyList<AppEntry> apps)
+    {
+        static string EscapePs(string s) => s.Replace("'", "''");
+
+        var sb = new StringBuilder();
+        sb.AppendLine("#Requires -Version 5.1");
+        sb.AppendLine($"# Script de déploiement WinGet généré par Nunute le {DateTime.Now:yyyy-MM-dd HH:mm}");
+        sb.AppendLine($"# Nombre d'applications : {apps.Count}");
+        sb.AppendLine();
+        sb.AppendLine("$ErrorActionPreference = 'Continue'");
+        sb.AppendLine();
+        sb.AppendLine("if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {");
+        sb.AppendLine("    Write-Host 'WinGet est introuvable sur ce poste.' -ForegroundColor Red");
+        sb.AppendLine("    exit 1");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("$packages = @(");
+
+        foreach (AppEntry app in apps)
+        {
+            sb.AppendLine($"    @{{ Name = '{EscapePs(app.Name)}'; Id = '{EscapePs(app.WingetId)}'; Scope = '{EscapePs(app.Scope)}'; Override = '{EscapePs(app.OverrideArgs)}' }}");
+        }
+
+        sb.AppendLine(")");
+        sb.AppendLine();
+        sb.AppendLine("$ok = 0; $ko = 0");
+        sb.AppendLine("foreach ($pkg in $packages) {");
+        sb.AppendLine("    Write-Host \"=== Installation de $($pkg.Name) ($($pkg.Id)) ===\" -ForegroundColor Cyan");
+        sb.AppendLine("    $wingetArgs = @('install', '--id', $pkg.Id, '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements')");
+        sb.AppendLine("    if (-not [string]::IsNullOrWhiteSpace($pkg.Scope)) {");
+        sb.AppendLine("        $wingetArgs += @('--scope', $pkg.Scope)");
+        sb.AppendLine("    }");
+        sb.AppendLine("    if (-not [string]::IsNullOrWhiteSpace($pkg.Override)) {");
+        sb.AppendLine("        $wingetArgs += @('--override', $pkg.Override)");
+        sb.AppendLine("    }");
+        sb.AppendLine("    & winget @wingetArgs");
+        sb.AppendLine("    if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189) {");
+        sb.AppendLine("        $ok++");
+        sb.AppendLine("    } else {");
+        sb.AppendLine("        Write-Host \"Échec pour $($pkg.Name) (code $LASTEXITCODE)\" -ForegroundColor Yellow");
+        sb.AppendLine("        $ko++");
+        sb.AppendLine("    }");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("Write-Host \"Terminé : $ok réussie(s), $ko en échec.\" -ForegroundColor Green");
+
+        return sb.ToString();
     }
 
     private async Task ExecuteCliAutomationIfRequestedAsync()

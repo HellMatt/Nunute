@@ -54,6 +54,98 @@ public partial class SettingsWindow : Window
         ConfiguredAppsGrid.ItemsSource = items.ToList();
     }
 
+    private static string GetSelectedScopeTag(ComboBox combo) =>
+        (combo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? string.Empty;
+
+    private static void SelectScopeByTag(ComboBox combo, string? scope)
+    {
+        string normalized = (scope ?? string.Empty).Trim().ToLowerInvariant();
+        for (int i = 0; i < combo.Items.Count; i++)
+        {
+            if (combo.Items[i] is ComboBoxItem item &&
+                string.Equals(item.Tag?.ToString(), normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedIndex = i;
+                return;
+            }
+        }
+        combo.SelectedIndex = 0;
+    }
+
+    private void OnSearchResultsSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        int count = SearchResultsGrid.SelectedItems.Count;
+        if (count > 1)
+        {
+            string fmt = TryFindResource("settings_add_selected_btn") as string ?? "Add selected ({0})";
+            AddSelectedResultsBtn.Content = string.Format(fmt, count);
+            AddSelectedResultsBtn.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            AddSelectedResultsBtn.Visibility = Visibility.Collapsed;
+        }
+
+        if (SearchResultsGrid.SelectedItem is WingetSearchResult item)
+        {
+            NewNameBox.Text = item.Name;
+            NewWingetIdBox.Text = item.WingetId;
+        }
+    }
+
+    private void OnAddSelectedResultsClick(object sender, RoutedEventArgs e)
+    {
+        var selected = SearchResultsGrid.SelectedItems.OfType<WingetSearchResult>().ToList();
+        if (selected.Count == 0)
+            return;
+
+        string category = string.IsNullOrWhiteSpace(CategoryCombo.Text)
+            ? "Utilities"
+            : CategoryCombo.Text.Trim();
+
+        string scope = GetSelectedScopeTag(NewScopeCombo);
+        string overrideArgs = NewOverrideBox.Text.Trim();
+
+        int added = 0;
+        int skipped = 0;
+
+        foreach (WingetSearchResult item in selected)
+        {
+            if (string.IsNullOrWhiteSpace(item.WingetId))
+                continue;
+
+            bool exists = App.Config.Apps.Any(a =>
+                string.Equals(a.WingetId, item.WingetId, StringComparison.OrdinalIgnoreCase));
+
+            if (exists)
+            {
+                skipped++;
+                continue;
+            }
+
+            App.Config.Apps.Add(new AppEntry
+            {
+                Name = string.IsNullOrWhiteSpace(item.Name) ? item.WingetId : item.Name.Trim(),
+                Category = category,
+                WingetId = item.WingetId.Trim(),
+                Scope = scope,
+                OverrideArgs = overrideArgs
+            });
+            added++;
+        }
+
+        if (added > 0)
+        {
+            App.Config.Save();
+            RefreshCategories();
+            RefreshConfiguredGrid();
+        }
+
+        string fmt = TryFindResource("settings_batch_added") as string
+                     ?? "{0} application(s) added ({1} already present).";
+        MessageBox.Show(this, string.Format(fmt, added, skipped), Title, MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private async void OnSearchClick(object sender, RoutedEventArgs e)
     {
         string query = SearchQueryBox.Text.Trim();
@@ -140,20 +232,13 @@ public partial class SettingsWindow : Window
         await Task.WhenAll(tasks);
     }
 
-    private void OnSearchResultSelected(object sender, SelectionChangedEventArgs e)
-    {
-        if (SearchResultsGrid.SelectedItem is not WingetSearchResult item)
-            return;
-
-        NewNameBox.Text = item.Name;
-        NewWingetIdBox.Text = item.WingetId;
-    }
-
     private void OnAddAppClick(object sender, RoutedEventArgs e)
     {
         string name = NewNameBox.Text.Trim();
         string id = NewWingetIdBox.Text.Trim();
         string category = string.IsNullOrWhiteSpace(CategoryCombo.Text) ? "Utilities" : CategoryCombo.Text.Trim();
+        string scope = GetSelectedScopeTag(NewScopeCombo);
+        string overrideArgs = NewOverrideBox.Text.Trim();
         string iconPath = NewIconPathBox.Text.Trim();
 
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(id))
@@ -167,12 +252,16 @@ public partial class SettingsWindow : Window
             Name = name,
             Category = category,
             WingetId = id,
+            Scope = scope,
+            OverrideArgs = overrideArgs,
             IconPath = iconPath
         });
 
         App.Config.Save();
         NewNameBox.Clear();
         NewWingetIdBox.Clear();
+        NewScopeCombo.SelectedIndex = 0;
+        NewOverrideBox.Clear();
         NewIconPathBox.Clear();
         RefreshCategories();
         RefreshConfiguredGrid();
@@ -187,6 +276,8 @@ public partial class SettingsWindow : Window
 
         EditNameBox.Text = app.Name;
         SelectedCategoryCombo.Text = app.Category;
+        SelectScopeByTag(EditScopeCombo, app.Scope);
+        EditOverrideBox.Text = app.OverrideArgs;
         EditIconPathBox.Text = app.IconPath;
     }
 
@@ -201,6 +292,8 @@ public partial class SettingsWindow : Window
         if (!string.IsNullOrWhiteSpace(SelectedCategoryCombo.Text))
             app.Category = SelectedCategoryCombo.Text.Trim();
 
+        app.Scope = GetSelectedScopeTag(EditScopeCombo);
+        app.OverrideArgs = EditOverrideBox.Text.Trim();
         app.IconPath = EditIconPathBox.Text.Trim();
         app.Icon = null;
 
@@ -217,6 +310,8 @@ public partial class SettingsWindow : Window
         App.Config.Apps.Remove(app);
         App.Config.Save();
         EditNameBox.Clear();
+        EditScopeCombo.SelectedIndex = 0;
+        EditOverrideBox.Clear();
         EditIconPathBox.Clear();
         RefreshCategories();
         RefreshConfiguredGrid();

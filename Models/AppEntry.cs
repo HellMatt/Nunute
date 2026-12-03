@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text;
 using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Media;
@@ -19,6 +20,8 @@ public class AppEntry : INotifyPropertyChanged
     private string _wingetId = string.Empty;
     private string _category = "Utilities";
     private string _iconPath = string.Empty;
+    private string _scope = string.Empty;
+    private string _overrideArgs = string.Empty;
     private bool _ignoreUpdates;
     private bool _isChecked;
     private WingetStatus _status = WingetStatus.NotInstalled;
@@ -81,6 +84,64 @@ public class AppEntry : INotifyPropertyChanged
         }
     }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public string Scope
+    {
+        get => _scope;
+        set
+        {
+            string normalized = (value ?? string.Empty).Trim().ToLowerInvariant();
+            if (normalized is not ("machine" or "user"))
+                normalized = string.Empty;
+
+            if (_scope != normalized)
+            {
+                _scope = normalized;
+                OnPropertyChanged(nameof(Scope));
+                OnPropertyChanged(nameof(ScopeDisplay));
+            }
+        }
+    }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public string OverrideArgs
+    {
+        get => _overrideArgs;
+        set
+        {
+            string clean = value ?? string.Empty;
+            if (_overrideArgs != clean)
+            {
+                _overrideArgs = clean;
+                OnPropertyChanged(nameof(OverrideArgs));
+            }
+        }
+    }
+
+    [JsonIgnore]
+    public string ScopeDisplay => Scope switch
+    {
+        "machine" => "Machine",
+        "user" => "User",
+        _ => "Auto"
+    };
+
+    public string AppendCustomWingetArgs(string baseArgs)
+    {
+        var sb = new StringBuilder(baseArgs);
+
+        if (Scope is "machine" or "user")
+            sb.Append($" --scope {Scope}");
+
+        if (!string.IsNullOrWhiteSpace(OverrideArgs))
+        {
+            string escaped = OverrideArgs.Replace("\"", "\\\"");
+            sb.Append($" --override \"{escaped}\"");
+        }
+
+        return sb.ToString();
+    }
+
     public bool IgnoreUpdates
     {
         get => _ignoreUpdates;
@@ -120,11 +181,15 @@ public class AppEntry : INotifyPropertyChanged
             {
                 _status = value;
                 OnPropertyChanged(nameof(Status));
+                OnPropertyChanged(nameof(IsInstalled));
                 OnPropertyChanged(nameof(StatusBrush));
                 OnPropertyChanged(nameof(ToolTipText));
             }
         }
     }
+
+    [JsonIgnore]
+    public bool IsInstalled => Status is WingetStatus.UpToDate or WingetStatus.UpdateAvailable;
 
     [JsonIgnore]
     public Brush StatusBrush => Status switch

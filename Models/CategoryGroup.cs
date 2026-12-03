@@ -6,9 +6,47 @@ namespace Nunute.Models;
 public class CategoryGroup : INotifyPropertyChanged
 {
     private bool? _isGroupChecked = false;
+    private bool _isExpanded = true;
+    private string _countSummary = string.Empty;
 
     public string Name { get; set; } = string.Empty;
     public List<AppEntry> Apps { get; set; } = new();
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded != value)
+            {
+                _isExpanded = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(ExpandGlyph));
+            }
+        }
+    }
+
+    public string ExpandGlyph => IsExpanded ? "▾" : "▸";
+
+    public string CountSummary
+    {
+        get => _countSummary;
+        private set
+        {
+            if (_countSummary != value)
+            {
+                _countSummary = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public void UpdateCountSummary()
+    {
+        int total = Apps.Count;
+        int installed = Apps.Count(a => a.IsInstalled);
+        CountSummary = $"({installed}/{total})";
+    }
 
     public bool? IsGroupChecked
     {

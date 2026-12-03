@@ -227,6 +227,21 @@ public class LanguageService
         ["about_update_downloading"] = "Téléchargement de la mise à jour... {0:0}%",
         ["about_update_restart_title"] = "Mise à jour installée",
         ["about_update_restart_prompt"] = "Nunute v{0} a été téléchargé avec succès.\n\nVoulez-vous redémarrer l'application maintenant ?",
+		["main_update_badge"] = "⬆ v{0}",
+		["main_update_badge_tooltip"] = "Nouvelle version v{0} disponible sur GitHub (cliquez pour mettre à jour)",
+		["main_clear_search_tooltip"] = "Effacer la recherche (Échap)",
+		["main_selection_size_suffix"] = " — {0} requis",
+		["main_export_ps1_btn"] = "Exporter .ps1",
+		["main_export_ps1_title"] = "Exporter la sélection en script PowerShell",
+		["main_export_ps1_done"] = "Script PowerShell exporté : {0}",
+		["settings_add_selected_btn"] = "Ajouter la sélection ({0})",
+		["settings_batch_added"] = "{0} application(s) ajoutée(s) ({1} déjà présente(s)).",
+		["settings_col_scope"] = "Portée",
+		["settings_col_override"] = "Arguments --override",
+		["settings_scope_auto"] = "Portée : Auto",
+		["settings_scope_machine"] = "Portée : Machine",
+		["settings_scope_user"] = "Portée : Utilisateur",
+		["placeholder_override_args"] = "Arguments --override (optionnel)",	
         ["ctx_open_settings"] = "Modifier dans les paramètres"
     };
 
@@ -364,6 +379,21 @@ public class LanguageService
         ["about_update_downloading"] = "Downloading update... {0:0}%",
         ["about_update_restart_title"] = "Update Installed",
         ["about_update_restart_prompt"] = "Nunute v{0} has been downloaded successfully.\n\nDo you want to restart the application now?",
+		["main_update_badge"] = "⬆ v{0}",
+		["main_update_badge_tooltip"] = "New version v{0} available on GitHub (click to update)",
+		["main_clear_search_tooltip"] = "Clear search (Esc)",
+		["main_selection_size_suffix"] = " — {0} required",
+		["main_export_ps1_btn"] = "Export .ps1",
+		["main_export_ps1_title"] = "Export selection as PowerShell script",
+		["main_export_ps1_done"] = "PowerShell script exported: {0}",
+		["settings_add_selected_btn"] = "Add selected ({0})",
+		["settings_batch_added"] = "{0} application(s) added ({1} already present).",
+		["settings_col_scope"] = "Scope",
+		["settings_col_override"] = "Override args",
+		["settings_scope_auto"] = "Scope: Auto",
+		["settings_scope_machine"] = "Scope: Machine",
+		["settings_scope_user"] = "Scope: User",
+		["placeholder_override_args"] = "Arguments --override (optional)",
         ["ctx_open_settings"] = "Edit in Settings"
     };
 }

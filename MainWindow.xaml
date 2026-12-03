@@ -20,13 +20,45 @@
                     Margin="0,0,0,8"
                     Padding="8">
                 <StackPanel>
-                    <CheckBox IsChecked="{Binding IsGroupChecked, Mode=OneWay}"
-                              Click="OnCategoryCheckBoxClick"
-                              Content="{Binding Name}"
-                              FontWeight="Bold"
-                              FontSize="13"
-                              Margin="0,0,0,6" />
+                    <DockPanel Margin="0,0,0,6">
+                        <ToggleButton DockPanel.Dock="Right"
+                                      IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                      Content="{Binding ExpandGlyph}"
+                                      Width="22" Height="22"
+                                      Padding="0"
+                                      FontSize="11"
+                                      BorderThickness="0"
+                                      Background="Transparent" />
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <CheckBox IsChecked="{Binding IsGroupChecked, Mode=OneWay}"
+                                      Click="OnCategoryCheckBoxClick"
+                                      VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}"
+                                       FontWeight="Bold"
+                                       FontSize="13.5"
+                                       VerticalAlignment="Center"
+                                       Cursor="Hand"
+                                       MouseLeftButtonUp="OnCategoryTitleClick" />
+                            <TextBlock Text="{Binding CountSummary}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Margin="6,0,0,0"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
+
                     <ItemsControl ItemsSource="{Binding Apps}">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ItemsControl.Style>
+
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel Margin="18,3,4,3"
@@ -175,10 +207,16 @@
 
                 <Button x:Name="AboutBtn"
                         Content="{DynamicResource about_btn}"
-                        Padding="10,4"
+                        Padding="9,4"
                         Margin="0,0,6,0"
-                        ToolTip="{DynamicResource about_title}"
                         Click="OnAboutClick" />
+
+                <Button x:Name="UpdateBadgeBtn"
+                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                        Padding="8,4"
+                        Margin="0,0,6,0"
+                        Visibility="Collapsed"
+                        Click="OnUpdateBadgeClick" />
 
                 <Button x:Name="SettingsBtn"
                         Content="{DynamicResource settings_btn}"
@@ -286,21 +324,26 @@
                       Padding="6,3" />
         </DockPanel>
 
-        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
             <TextBox x:Name="FilterBox"
                      local:WatermarkHelper.Watermark="{DynamicResource placeholder_search}"
                      VerticalContentAlignment="Center"
-                     Padding="7,5,26,5"
+                     Padding="7,5,28,5"
                      TextChanged="OnFilterTextChanged"
                      KeyDown="OnFilterKeyDown" />
             <Button x:Name="ClearFilterBtn"
-                    Content="✕"
-                    Width="22" Height="22"
+                    Content="×"
+                    FontSize="14"
+                    FontWeight="Bold"
+                    Width="22"
+                    Height="22"
+                    Padding="0,-2,0,0"
+                    Margin="0,0,4,0"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
-                    Margin="0,0,3,0"
                     BorderThickness="0"
                     Background="Transparent"
+                    ToolTip="{DynamicResource main_clear_search_tooltip}"
                     Visibility="Collapsed"
                     Click="OnClearFilterClick" />
         </Grid>
@@ -391,10 +434,16 @@
                             Margin="0,0,6,0"
                             Visibility="Collapsed"
                             Click="OnCancelBatchClick" />
+                    <Button x:Name="ExportPs1Btn"
+                            Content="{DynamicResource main_export_ps1_btn}"
+                            Padding="11,5"
+                            Margin="0,0,8,0"
+                            IsEnabled="False"
+                            Click="OnExportPs1Click" />
                     <Button x:Name="UninstallBtn"
                             Content="{DynamicResource uninstall_btn}"
                             Padding="11,5"
-                            Margin="0,0,6,0"
+                            Margin="0,0,8,0"
                             IsEnabled="False"
                             Click="OnUninstallClick" />
                     <Button x:Name="DownloadBtn"

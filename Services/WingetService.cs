@@ -62,6 +62,19 @@ public class WingetService
     }
 
     public Task<WingetCommandResult> InstallAsync(
+        AppEntry app,
+        bool silent = true,
+        Action<string>? onOutput = null,
+        CancellationToken ct = default)
+    {
+        string safeId = app.WingetId.Replace("\"", string.Empty).Trim();
+        string silentArg = silent ? " --silent" : string.Empty;
+        string args = app.AppendCustomWingetArgs(
+            $"install --id \"{safeId}\" --exact{silentArg} --accept-package-agreements --accept-source-agreements");
+        return RunStreamingCommandAsync(args, onOutput, ct);
+    }
+
+    public Task<WingetCommandResult> InstallAsync(
         string wingetId,
         bool silent = true,
         Action<string>? onOutput = null,
@@ -70,6 +83,19 @@ public class WingetService
         string safeId = wingetId.Replace("\"", string.Empty).Trim();
         string silentArg = silent ? " --silent" : string.Empty;
         string args = $"install --id \"{safeId}\" --exact{silentArg} --accept-package-agreements --accept-source-agreements";
+        return RunStreamingCommandAsync(args, onOutput, ct);
+    }
+
+    public Task<WingetCommandResult> UpgradeAsync(
+        AppEntry app,
+        bool silent = true,
+        Action<string>? onOutput = null,
+        CancellationToken ct = default)
+    {
+        string safeId = app.WingetId.Replace("\"", string.Empty).Trim();
+        string silentArg = silent ? " --silent" : string.Empty;
+        string args = app.AppendCustomWingetArgs(
+            $"upgrade --id \"{safeId}\" --exact{silentArg} --accept-package-agreements --accept-source-agreements");
         return RunStreamingCommandAsync(args, onOutput, ct);
     }
 
