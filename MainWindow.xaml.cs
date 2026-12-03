@@ -10,6 +10,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using Nunute.Models;
 using Nunute.Services;
+using System.Windows.Media.Animation;
 
 namespace Nunute;
 
@@ -21,6 +22,40 @@ public partial class MainWindow : Window
         Installed,
         Updates,
         NotInstalled
+    }
+	
+	private int _scanSpinCount;
+
+    private void StartRefreshIconSpin()
+    {
+        if (RefreshIconRotate is null)
+            return;
+
+        if (++_scanSpinCount > 1)
+            return;
+
+        var spin = new DoubleAnimation
+        {
+            From = 0,
+            To = 360,
+            Duration = TimeSpan.FromSeconds(1),
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+
+        RefreshIconRotate.BeginAnimation(RotateTransform.AngleProperty, spin);
+    }
+
+    private void StopRefreshIconSpin()
+    {
+        if (RefreshIconRotate is null)
+            return;
+
+        _scanSpinCount = Math.Max(0, _scanSpinCount - 1);
+        if (_scanSpinCount > 0)
+            return;
+
+        RefreshIconRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        RefreshIconRotate.Angle = 0;
     }
 
     private sealed record RuntimePackageItem(string Name, string WingetId, string Scope = "machine");
@@ -435,6 +470,7 @@ public partial class MainWindow : Window
             return;
 
         StatusText.Text = Res("status_scanning");
+        StartRefreshIconSpin();
 
         try
         {
@@ -484,6 +520,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            StopRefreshIconSpin();
             StatusText.Text = Res("status_ready");
         }
     }

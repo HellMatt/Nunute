@@ -478,36 +478,40 @@
                             Click="OnDownloadClick" />
                 </StackPanel>
 
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="StatusText"
-                               FontSize="12"
-                               Foreground="{DynamicResource PrimaryTextBrush}"
-                               TextTrimming="CharacterEllipsis" />
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,0">
+                <DockPanel VerticalAlignment="Center">
+                    <Button x:Name="RefreshBtn"
+                            DockPanel.Dock="Left"
+                            Width="32"
+                            Padding="0"
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            ToolTip="{DynamicResource refresh_btn_tooltip}"
+                            Click="OnRefreshClick">
+                        <Path x:Name="RefreshIcon"
+                              Width="15" Height="15"
+                              Stretch="Uniform"
+                              RenderTransformOrigin="0.5,0.5"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Data="M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15V18Z">
+                            <Path.RenderTransform>
+                                <RotateTransform x:Name="RefreshIconRotate" Angle="0" />
+                            </Path.RenderTransform>
+                        </Path>
+                    </Button>
+
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="StatusText"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="SelectionCountText"
                                    FontSize="11"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
-                                   VerticalAlignment="Center" />
-                        <Button x:Name="RefreshBtn"
-                                Padding="7,2"
-                                Margin="8,0,0,0"
-                                VerticalAlignment="Center"
-                                ToolTip="{DynamicResource refresh_btn_tooltip}"
-                                Click="OnRefreshClick">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Path Width="12" Height="12"
-                                      Stretch="Uniform"
-                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      Margin="0,0,4,0"
-                                      VerticalAlignment="Center"
-                                      Data="M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15V18Z" />
-                                <TextBlock Text="{DynamicResource refresh_btn}"
-                                           FontSize="11"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
+                                   Margin="0,1,0,0" />
                     </StackPanel>
-                </StackPanel>
+                </DockPanel>
             </DockPanel>
         </StackPanel>
 
