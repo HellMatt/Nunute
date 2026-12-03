@@ -6,10 +6,11 @@ namespace Nunute.Services;
 
 public class HistoryService
 {
-    public string HistoryFilePath { get; } = Path.Combine(AppContext.BaseDirectory, "history.log");
+    public string HistoryFilePath { get; } = PortablePaths.GetDataPath("history.log");
 
     public void Add(HistoryEntry entry)
     {
+        PortablePaths.EnsureInitialized();
         string status = entry.Success ? "OK" : "ERROR";
         string line = $"{entry.Timestamp} | {entry.Action} | {entry.AppName} | {entry.WingetId} | {status} | {entry.Duration}";
         File.AppendAllText(HistoryFilePath, line + Environment.NewLine, new UTF8Encoding(false));

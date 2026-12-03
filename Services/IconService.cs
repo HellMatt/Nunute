@@ -43,7 +43,7 @@ public class IconService
     private static extern bool DestroyIcon(IntPtr hIcon);
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(6) };
-    private readonly string _cacheDir = Path.Combine(AppContext.BaseDirectory, "icons-cache");
+    private readonly string _cacheDir = PortablePaths.GetDataPath("icons-cache");
 
     public IconService()
     {

@@ -96,10 +96,15 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Copie optionnelle de la configuration personnalisée si elle existe dans le dossier Debug
-$DebugConfig = Join-Path $PSScriptRoot "bin\Debug\net8.0-windows\apps.json"
+$DebugConfig = Join-Path $PSScriptRoot "bin\Debug\net8.0-windows\Nunute\apps.json"
+if (-not (Test-Path $DebugConfig)) {
+    $DebugConfig = Join-Path $PSScriptRoot "bin\Debug\net8.0-windows\apps.json"
+}
 if (Test-Path $DebugConfig) {
-    Copy-Item $DebugConfig -Destination (Join-Path $OutputDir "apps.json") -Force
-    Write-Host "Fichier apps.json copié dans publish-usb." -ForegroundColor DarkGray
+    $PublishDataDir = Join-Path $OutputDir "Nunute"
+    New-Item -ItemType Directory -Path $PublishDataDir -Force | Out-Null
+    Copy-Item $DebugConfig -Destination (Join-Path $PublishDataDir "apps.json") -Force
+    Write-Host "Fichier apps.json copié dans publish-usb\Nunute." -ForegroundColor DarkGray
 }
 
 $ExePath = Join-Path $OutputDir "Nunute.exe"

@@ -22,7 +22,7 @@ public partial class AboutWindow : Window
             wingetAvailable ? "Available ({0})" : "Not detected");
 
         WingetInfoText.Text = string.Format(fmt, wingetVersion);
-        PortableDirText.Text = AppContext.BaseDirectory;
+        PortableDirText.Text = PortablePaths.DataDir;
 
         Loaded += async (_, _) =>
         {

@@ -22,6 +22,9 @@ public class ConfigService
     };
 
     public string ConfigFilePath { get; } = Path.Combine(AppContext.BaseDirectory, "apps.json");
+	// Remplacer AppContext.BaseDirectory par PortablePaths.DataDir
+	private readonly string _configPath = PortablePaths.GetDataPath("apps.json");
+	private readonly string _presetsPath = PortablePaths.GetDataPath("presets.json");
 
     public string Language { get; set; } = "fr";
     public bool IsDarkMode { get; set; }

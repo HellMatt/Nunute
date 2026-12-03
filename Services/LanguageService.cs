@@ -12,7 +12,7 @@ public class LanguageService
         WriteIndented = true
     };
 
-    private readonly string _langDir = Path.Combine(AppContext.BaseDirectory, "lang");
+    private readonly string _langDir = PortablePaths.GetDataPath("lang");
     private ResourceDictionary? _currentDict;
 
     public IReadOnlyList<string> AvailableLanguages { get; } = new[] { "fr", "en" };

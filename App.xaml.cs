@@ -14,10 +14,11 @@ public partial class App : Application
     public static CliOptions Cli { get; private set; } = new();
 
     protected override void OnStartup(StartupEventArgs e)
-    {
-        base.OnStartup(e);
+	{
+		base.OnStartup(e);
 
-        SelfUpdateService.CleanupOldExecutable();
+		PortablePaths.EnsureInitialized();
+		SelfUpdateService.CleanupOldExecutable();
 
         Cli = CliOptions.Parse(e.Args);
         Config.Load();
