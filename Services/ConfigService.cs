@@ -21,10 +21,9 @@ public class ConfigService
         PropertyNameCaseInsensitive = true
     };
 
-    public string ConfigFilePath { get; } = Path.Combine(AppContext.BaseDirectory, "apps.json");
-	// Remplacer AppContext.BaseDirectory par PortablePaths.DataDir
-	private readonly string _configPath = PortablePaths.GetDataPath("apps.json");
+	private readonly string _appsPath = PortablePaths.GetDataPath("apps.json");
 	private readonly string _presetsPath = PortablePaths.GetDataPath("presets.json");
+	public string ConfigFilePath { get; } = PortablePaths.GetDataPath("apps.json");
 
     public string Language { get; set; } = "fr";
     public bool IsDarkMode { get; set; }
