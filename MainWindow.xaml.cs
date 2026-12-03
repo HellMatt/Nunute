@@ -343,6 +343,22 @@ public partial class MainWindow : Window
         var menu = new ContextMenu();
         bool canRun = !_isBusy && _wingetAvailable;
 
+        var allRuntimes = DotNetRuntimes
+            .Concat(VcppRuntimes)
+            .Concat(SystemRedistRuntimes)
+            .Concat(JavaRuntimes)
+            .ToList();
+
+        var installEverythingItem = new MenuItem
+        {
+            Header = string.Format(Res("advanced_install_all"), allRuntimes.Count),
+            FontWeight = FontWeights.Bold,
+            IsEnabled = canRun
+        };
+        installEverythingItem.Click += async (_, _) => await InstallRuntimePackagesAsync(allRuntimes);
+        menu.Items.Add(installEverythingItem);
+        menu.Items.Add(new Separator());
+
         MenuItem BuildRuntimeSubmenu(string headerKey, IReadOnlyList<RuntimePackageItem> packages)
         {
             var parent = new MenuItem
@@ -707,6 +723,8 @@ public partial class MainWindow : Window
     {
         if (DownloadBtn is null || UninstallBtn is null || SelectionCountText is null)
             return;
+		if (RefreshBtn is not null)
+            RefreshBtn.IsEnabled = !_isBusy;
 
         List<AppEntry> checkedApps = _allApps.Where(a => a.IsChecked).ToList();
         long totalBytes = checkedApps.Where(a => a.SizeBytes is > 0).Sum(a => a.SizeBytes!.Value);
@@ -729,6 +747,32 @@ public partial class MainWindow : Window
         DownloadBtn.IsEnabled = !_isBusy && _wingetAvailable && checkedApps.Count > 0;
         UninstallBtn.IsEnabled = !_isBusy && _wingetAvailable &&
             checkedApps.Any(a => a.Status is WingetStatus.UpToDate or WingetStatus.UpdateAvailable);
+    }
+	
+	private async void OnRefreshClick(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy)
+            return;
+
+        _isBusy = true;
+        UpdateActionButtons();
+
+        try
+        {
+            if (!_wingetAvailable)
+                await VerifyWingetAsync();
+
+            if (_wingetAvailable)
+            {
+                await ScanAppsAsync();
+                _ = LoadSizesAsync();
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+            UpdateActionButtons();
+        }
     }
 
     private void OnToggleThemeClick(object sender, RoutedEventArgs e)

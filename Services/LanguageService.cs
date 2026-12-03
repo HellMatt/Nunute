@@ -254,6 +254,9 @@ public class LanguageService
         ["settings_scope_machine"] = "Portée : Machine",
         ["settings_scope_user"] = "Portée : Utilisateur",
         ["placeholder_override_args"] = "Arguments --override (optionnel)",
+		["advanced_install_all"] = "Tout installer ({0})",
+        ["refresh_btn"] = "Actualiser",
+        ["refresh_btn_tooltip"] = "Actualiser l'état des applications (F5)",
         ["ctx_open_settings"] = "Modifier dans les paramètres"
     };
 
@@ -418,6 +421,9 @@ public class LanguageService
         ["settings_scope_machine"] = "Scope: Machine",
         ["settings_scope_user"] = "Scope: User",
         ["placeholder_override_args"] = "Arguments --override (optional)",
+		["advanced_install_all"] = "Install all ({0})",
+        ["refresh_btn"] = "Refresh",
+        ["refresh_btn_tooltip"] = "Refresh application status (F5)",
         ["ctx_open_settings"] = "Edit in Settings"
     };
 }
