@@ -11,7 +11,7 @@ public partial class AboutWindow : Window
     private AppUpdateInfo? _latestUpdate;
     private bool _isDownloading;
 
-    public AboutWindow(bool wingetAvailable, string wingetVersion)
+    public AboutWindow(bool wingetAvailable, string wingetVersion, bool autoInstallUpdate = false)
     {
         InitializeComponent();
 
@@ -24,7 +24,17 @@ public partial class AboutWindow : Window
         WingetInfoText.Text = string.Format(fmt, wingetVersion);
         PortableDirText.Text = AppContext.BaseDirectory;
 
-        Loaded += async (_, _) => await CheckForUpdatesAsync();
+        Loaded += async (_, _) =>
+        {
+            await CheckForUpdatesAsync();
+
+            if (autoInstallUpdate &&
+                _latestUpdate?.IsUpdateAvailable == true &&
+                !string.IsNullOrWhiteSpace(_latestUpdate.AssetDownloadUrl))
+            {
+                OnInstallUpdateClick(this, new RoutedEventArgs());
+            }
+        };
     }
 
     private string Res(string key, string fallback) =>

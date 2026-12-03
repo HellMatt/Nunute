@@ -1523,6 +1523,45 @@ public partial class MainWindow : Window
             UpdateBadgeBtn.Content = string.Format(labelFmt, info.LatestVersion);
             UpdateBadgeBtn.ToolTip = string.Format(tipFmt, info.LatestVersion);
             UpdateBadgeBtn.Visibility = Visibility.Visible;
+
+            // Ne pas bloquer l'exécution en mode CLI silencieux (--silent)
+            if (App.Cli?.Silent == true)
+                return;
+
+            bool isFr = string.Equals(App.Language.CurrentLanguage, "fr", StringComparison.OrdinalIgnoreCase);
+            string sizeSuffix = info.AssetSizeBytes is > 0
+                ? $" ({AppSizeService.FormatSize(info.AssetSizeBytes, isFr)})"
+                : string.Empty;
+
+            string title = TryFindResource("startup_update_title") as string ?? "Update Available — Nunute";
+            string promptFmt = TryFindResource("startup_update_prompt") as string
+                               ?? "A new version of Nunute is available: v{0}{1}\nCurrent version: v{2}\n\nDo you want to download and install it now?";
+
+            string prompt = string.Format(promptFmt, info.LatestVersion, sizeSuffix, info.CurrentVersion);
+
+            if (MessageBox.Show(this, prompt, title, MessageBoxButton.YesNo, MessageBoxImage.Information) != MessageBoxResult.Yes)
+                return;
+
+            if (!string.IsNullOrWhiteSpace(info.AssetDownloadUrl))
+            {
+                string wingetVersion = _wingetAvailable
+                    ? (await _winget.GetWingetVersionAsync() ?? Res("winget_missing_short"))
+                    : Res("winget_missing_short");
+
+                var about = new AboutWindow(_wingetAvailable, wingetVersion, autoInstallUpdate: true)
+                {
+                    Owner = this
+                };
+                about.ShowDialog();
+            }
+            else if (!string.IsNullOrWhiteSpace(info.ReleaseUrl))
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = info.ReleaseUrl,
+                    UseShellExecute = true
+                });
+            }
         }
         catch
         {

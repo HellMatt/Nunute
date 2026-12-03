@@ -257,6 +257,8 @@ public class LanguageService
 		["advanced_install_all"] = "Tout installer ({0})",
         ["refresh_btn"] = "Actualiser",
         ["refresh_btn_tooltip"] = "Actualiser l'état des applications (F5)",
+		["startup_update_title"] = "Mise à jour disponible — Nunute",
+        ["startup_update_prompt"] = "Une nouvelle version de Nunute est disponible : v{0}{1}\nVersion installée : v{2}\n\nVoulez-vous la télécharger et l'installer maintenant ?",
         ["ctx_open_settings"] = "Modifier dans les paramètres"
     };
 
@@ -424,6 +426,8 @@ public class LanguageService
 		["advanced_install_all"] = "Install all ({0})",
         ["refresh_btn"] = "Refresh",
         ["refresh_btn_tooltip"] = "Refresh application status (F5)",
+		["startup_update_title"] = "Update Available — Nunute",
+        ["startup_update_prompt"] = "A new version of Nunute is available: v{0}{1}\nCurrent version: v{2}\n\nDo you want to download and install it now?",
         ["ctx_open_settings"] = "Edit in Settings"
     };
 }
