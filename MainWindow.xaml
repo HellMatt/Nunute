@@ -36,12 +36,51 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="TileBorder" Property="BorderBrush" Value="#0284C7" />
-                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="TileBorder" Property="Background" Value="#0284C7" />
                                 <Setter TargetName="TileBorder" Property="BorderBrush" Value="#0369A1" />
                                 <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Style des boutons carrés d'action du menu -->
+        <Style x:Key="SquareActionButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Width" Value="78" />
+            <Setter Property="Height" Value="58" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="TileBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="4">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TileBorder" Property="BorderBrush" Value="#0284C7" />
+                                <Setter TargetName="TileBorder" Property="Background" Value="{DynamicResource ControlBgBrush}" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="TileBorder" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -241,163 +280,258 @@
     </Window.Resources>
 
     <DockPanel Margin="12">
-        <!-- En-tête supérieur avec boutons carrés Applications / Raccourcis -->
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                <RadioButton x:Name="NavApplicationsBtn"
-                             GroupName="MainNavView"
-                             Style="{StaticResource SquareNavTabStyle}"
-                             IsChecked="True"
-                             Margin="0,0,6,0"
-                             Checked="OnNavTabChanged">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Path Width="20" Height="20"
-                              Stretch="Uniform"
-                              HorizontalAlignment="Center"
-                              Margin="0,0,0,4"
-                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                              Data="M4,4H10V10H4V4M14,4H20V10H14V4M4,14H10V20H4V14M14,14H20V20H14V14Z" />
-                        <TextBlock Text="{DynamicResource nav_applications}"
-                                   FontSize="11"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" />
-                    </StackPanel>
-                </RadioButton>
-
-                <RadioButton x:Name="NavShortcutsBtn"
-                             GroupName="MainNavView"
-                             Style="{StaticResource SquareNavTabStyle}"
-                             Checked="OnNavTabChanged">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Path Width="20" Height="20"
-                              Stretch="Uniform"
-                              HorizontalAlignment="Center"
-                              Margin="0,0,0,4"
-                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                              Data="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
-                        <TextBlock Text="{DynamicResource nav_shortcuts}"
-                                   FontSize="11"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" />
-                    </StackPanel>
-                </RadioButton>
+        <!-- En-tête supérieur avec barre de boutons carrés -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                <Image Source="Assets/nunute-icon-256.png"
+                       Width="26" Height="26"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       Margin="0,0,10,0" />
+                <TextBlock Text="{DynamicResource app_title}"
+                           FontSize="18"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource PrimaryTextBrush}"
+                           VerticalAlignment="Center" />
             </StackPanel>
 
-            <StackPanel VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-                    <Image Source="Assets/nunute-icon-256.png"
-                           Width="28" Height="28"
-                           RenderOptions.BitmapScalingMode="HighQuality"
-                           Margin="0,0,10,0" />
-                    <TextBlock Text="{DynamicResource app_title}"
-                               FontSize="19"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource PrimaryTextBrush}"
-                               VerticalAlignment="Center" />
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <ComboBox x:Name="LangCombo"
-                              Width="64"
-                              Padding="6,4"
-                              Margin="0,0,6,0"
-                              VerticalContentAlignment="Center" />
-
-                    <Button x:Name="ThemeToggleBtn"
-                            Width="32"
-                            Padding="0,4"
-                            Margin="0,0,6,0"
-                            Click="OnToggleThemeClick">
-                        <Grid Width="16" Height="16">
-                            <Path x:Name="SunIcon"
-                                  Fill="#F59E0B"
+            <DockPanel LastChildFill="False">
+                <!-- GAUCHE : Applications, Raccourcis, Avancé, Paramètres, Choix du thème -->
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <RadioButton x:Name="NavApplicationsBtn"
+                                 GroupName="MainNavView"
+                                 Style="{StaticResource SquareNavTabStyle}"
+                                 IsChecked="True"
+                                 Margin="0,0,6,0"
+                                 Checked="OnNavTabChanged">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
                                   Stretch="Uniform"
-                                  Data="M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M3.36,17L5.12,13.23C5.26,14 5.53,14.78 5.95,15.5C6.37,16.24 6.91,16.86 7.5,17.37L3.36,17M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M20.64,17L16.5,17.36C17.09,16.85 17.62,16.22 18.04,15.5C18.46,14.77 18.73,14 18.87,13.21L20.64,17M12,22L9.59,18.56C10.33,18.83 11.14,19 12,19C12.82,19 13.63,18.83 14.37,18.56L12,22Z" />
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                  Data="M4,4H10V10H4V4M14,4H20V10H14V4M4,14H10V20H4V14M14,14H20V20H14V14Z" />
+                            <TextBlock Text="{DynamicResource nav_applications}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
 
-                            <Path x:Name="MoonIcon"
-                                  Fill="#93C5FD"
+                    <RadioButton x:Name="NavShortcutsBtn"
+                                 GroupName="MainNavView"
+                                 Style="{StaticResource SquareNavTabStyle}"
+                                 Margin="0,0,6,0"
+                                 Checked="OnNavTabChanged">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
                                   Stretch="Uniform"
-                                  Visibility="Collapsed"
-                                  Data="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95Z" />
-                        </Grid>
-                    </Button>
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                  Data="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+                            <TextBlock Text="{DynamicResource nav_shortcuts}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
 
-                    <Button x:Name="LogsMenuBtn"
-                            Padding="10,4"
+                    <Button x:Name="AdvancedBtn"
+                            Style="{StaticResource SquareActionButtonStyle}"
                             Margin="0,0,6,0"
-                            Click="OnLogsMenuClick">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse x:Name="LiveLogIndicator"
-                                     Width="7" Height="7"
-                                     Fill="#10B981"
-                                     Margin="0,0,6,0"
-                                     Visibility="Collapsed"
-                                     VerticalAlignment="Center" />
-                            <TextBlock Text="{DynamicResource logs_menu_btn}" />
-                            <TextBlock Text=" ▾" FontSize="10" VerticalAlignment="Center" />
+                            Click="OnAdvancedMenuClick">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M12,16L19.36,10.27L21,9L12,2L3,9L4.63,10.27M12,18.54L4.62,12.81L3,14.07L12,21.07L21,14.07L19.37,12.8L12,18.54Z" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <TextBlock Text="{DynamicResource advanced_menu_btn}"
+                                           FontSize="11"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text=" ▾" FontSize="9.5" VerticalAlignment="Center" />
+                            </StackPanel>
                         </StackPanel>
                     </Button>
 
-                    <Button x:Name="AdvancedBtn"
-                            Padding="10,4"
+                    <Button x:Name="SettingsBtn"
+                            Style="{StaticResource SquareActionButtonStyle}"
                             Margin="0,0,6,0"
-                            Click="OnAdvancedMenuClick">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{DynamicResource advanced_menu_btn}" />
-                            <TextBlock Text=" ▾" FontSize="10" VerticalAlignment="Center" />
+                            Click="OnSettingsClick">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z" />
+                            <TextBlock Text="{DynamicResource settings_btn}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="ThemeToggleBtn"
+                            Style="{StaticResource SquareActionButtonStyle}"
+                            Click="OnToggleThemeClick">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Grid Width="20" Height="20" HorizontalAlignment="Center" Margin="0,0,0,4">
+                                <Path x:Name="SunIcon"
+                                      Fill="#F59E0B"
+                                      Stretch="Uniform"
+                                      Data="M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M3.36,17L5.12,13.23C5.26,14 5.53,14.78 5.95,15.5C6.37,16.24 6.91,16.86 7.5,17.37L3.36,17M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M20.64,17L16.5,17.36C17.09,16.85 17.62,16.22 18.04,15.5C18.46,14.77 18.73,14 18.87,13.21L20.64,17M12,22L9.59,18.56C10.33,18.83 11.14,19 12,19C12.82,19 13.63,18.83 14.37,18.56L12,22Z" />
+
+                                <Path x:Name="MoonIcon"
+                                      Fill="#93C5FD"
+                                      Stretch="Uniform"
+                                      Visibility="Collapsed"
+                                      Data="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95Z" />
+                            </Grid>
+                            <TextBlock Text="{DynamicResource theme_btn}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- DROITE : Langage, Logs, À propos (+ badge MAJ), Mode Admin -->
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button x:Name="LangBtn"
+                            Style="{StaticResource SquareActionButtonStyle}"
+                            Margin="0,0,6,0"
+                            ToolTip="{DynamicResource lang_btn_tooltip}"
+                            Click="OnLanguageMenuClick">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M17.9,17.39C17.64,16.59 16.89,16 16,16H15V13A1,1 0 0,0 14,12H8V10H10A1,1 0 0,0 11,9V7H13A2,2 0 0,0 15,5V4.59C17.93,5.77 20,8.64 20,12C20,14.08 19.2,15.97 17.9,17.39M11,19.93C7.05,19.44 4,16.08 4,12C4,11.38 4.08,10.78 4.21,10.21L9,15V16A2,2 0 0,0 11,18M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z" />
+                            <TextBlock x:Name="LangBtnLabel"
+                                       Text="FR ▾"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="LogsMenuBtn"
+                            Style="{StaticResource SquareActionButtonStyle}"
+                            Margin="0,0,6,0"
+                            Click="OnLogsMenuClick">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Grid Width="22" Height="20" HorizontalAlignment="Center" Margin="0,0,0,4">
+                                <Path Width="20" Height="20"
+                                      Stretch="Uniform"
+                                      HorizontalAlignment="Center"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Data="M20,19V7H4V19H20M20,3A2,2 0 0,1 22,5V19A2,2 0 0,1 20,21H4A2,2 0 0,1 2,19V5C2,3.89 2.9,3 4,3H20M13,17V15H18V17H13M9.58,13L5.57,9H8.4L11.7,12.3C12.09,12.69 12.09,13.33 11.7,13.72L8.42,17H5.59L9.58,13Z" />
+                                <Ellipse x:Name="LiveLogIndicator"
+                                         Width="7" Height="7"
+                                         Fill="#10B981"
+                                         HorizontalAlignment="Right"
+                                         VerticalAlignment="Top"
+                                         Visibility="Collapsed" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <TextBlock Text="{DynamicResource logs_menu_btn}"
+                                           FontSize="11"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text=" ▾" FontSize="9.5" VerticalAlignment="Center" />
+                            </StackPanel>
                         </StackPanel>
                     </Button>
 
                     <Button x:Name="AboutBtn"
-                            Content="{DynamicResource about_btn}"
-                            Padding="9,4"
+                            Style="{StaticResource SquareActionButtonStyle}"
                             Margin="0,0,6,0"
-                            Click="OnAboutClick" />
+                            Click="OnAboutClick">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z" />
+                            <TextBlock Text="{DynamicResource about_btn}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
 
                     <Button x:Name="UpdateBadgeBtn"
-                            Style="{StaticResource PrimaryAccentButtonStyle}"
-                            Padding="8,4"
+                            Style="{StaticResource SquareActionButtonStyle}"
+                            BorderBrush="#0284C7"
                             Margin="0,0,6,0"
                             Visibility="Collapsed"
-                            Click="OnUpdateBadgeClick" />
-
-                    <Button x:Name="SettingsBtn"
-                            Content="{DynamicResource settings_btn}"
-                            Padding="10,4"
-                            Margin="0,0,6,0"
-                            Click="OnSettingsClick" />
+                            Click="OnUpdateBadgeClick">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="#0284C7"
+                                  Data="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z" />
+                            <TextBlock x:Name="UpdateBadgeLabel"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Foreground="#0284C7"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
 
                     <Border x:Name="AdminActiveBadge"
+                            Width="78" Height="58"
                             Background="#14532D"
                             BorderBrush="#22C55E"
                             BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="8,3"
+                            CornerRadius="6"
+                            Padding="4"
                             VerticalAlignment="Center"
                             Visibility="Collapsed"
                             ToolTip="{DynamicResource admin_badge_tooltip}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🛡 " Foreground="#86EFAC" FontSize="11" />
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="#86EFAC"
+                                  Data="M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1Z" />
                             <TextBlock Text="{DynamicResource admin_badge_active}"
                                        Foreground="#DCFCE7"
                                        FontWeight="SemiBold"
-                                       FontSize="11.5" />
+                                       FontSize="11"
+                                       HorizontalAlignment="Center" />
                         </StackPanel>
                     </Border>
 
                     <Button x:Name="RelaunchAdminBtn"
-                            Padding="9,4"
+                            Style="{StaticResource SquareActionButtonStyle}"
                             Visibility="Collapsed"
                             ToolTip="{DynamicResource admin_relaunch_tooltip}"
                             Click="OnRelaunchAdminClick">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🛡 " FontSize="11" />
-                            <TextBlock Text="{DynamicResource admin_relaunch_btn}" />
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1Z" />
+                            <TextBlock Text="{DynamicResource admin_relaunch_btn}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
-            </StackPanel>
-        </DockPanel>
+            </DockPanel>
+        </StackPanel>
 
         <!-- Barre du bas partagée -->
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
@@ -410,30 +544,67 @@
                 <!-- Boutons d'action de l'onglet Applications -->
                 <StackPanel x:Name="AppsBottomActions" Orientation="Horizontal" DockPanel.Dock="Right">
                     <Button x:Name="CancelBatchBtn"
-                            Content="{DynamicResource cancel_btn}"
-                            Padding="11,5"
-                            Margin="0,0,6,0"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Padding="12,6"
+                            Margin="0,0,8,0"
                             Visibility="Collapsed"
-                            Click="OnCancelBatchClick" />
+                            Click="OnCancelBatchClick">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Width="13" Height="13"
+                                  Stretch="Uniform"
+                                  Margin="0,0,6,0"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
+                            <TextBlock Text="{DynamicResource cancel_btn}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
                     <Button x:Name="ExportPs1Btn"
-                            Content="{DynamicResource main_export_ps1_btn}"
-                            Padding="11,5"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Padding="12,6"
                             Margin="0,0,8,0"
                             IsEnabled="False"
-                            Click="OnExportPs1Click" />
+                            Click="OnExportPs1Click">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,6,0"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M13,9V3.5L18.5,9H13M10.5,17.5L8,15L10.5,12.5L11.55,13.55L10.1,15L11.55,16.45L10.5,17.5M13.5,17.5L12.45,16.45L13.9,15L12.45,13.55L13.5,12.5L16,15L13.5,17.5Z" />
+                            <TextBlock Text="{DynamicResource main_export_ps1_btn}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
                     <Button x:Name="UninstallBtn"
-                            Content="{DynamicResource uninstall_btn}"
                             Style="{StaticResource DangerButtonStyle}"
-                            Padding="11,5"
+                            Padding="12,6"
                             Margin="0,0,8,0"
                             IsEnabled="False"
-                            Click="OnUninstallClick" />
+                            Click="OnUninstallClick">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,6,0"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z" />
+                            <TextBlock Text="{DynamicResource uninstall_btn}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
                     <Button x:Name="DownloadBtn"
-                            Content="{DynamicResource download_btn}"
                             Style="{StaticResource PrimaryAccentButtonStyle}"
-                            Padding="13,5"
+                            Padding="14,6"
                             IsEnabled="False"
-                            Click="OnDownloadClick" />
+                            Click="OnDownloadClick">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,7,0"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z" />
+                            <TextBlock Text="{DynamicResource download_btn}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <!-- Bouton d'action de l'onglet Raccourcis -->
@@ -442,19 +613,28 @@
                             DockPanel.Dock="Right"
                             Visibility="Collapsed">
                     <Button x:Name="AddShortcutsBtn"
-                            Content="{DynamicResource shortcuts_add_desktop_btn}"
                             Style="{StaticResource PrimaryAccentButtonStyle}"
-                            Padding="14,5"
+                            Padding="14,6"
                             IsEnabled="False"
-                            Click="OnAddShortcutsToDesktopClick" />
+                            Click="OnAddShortcutsToDesktopClick">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,7,0"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+                            <TextBlock Text="{DynamicResource shortcuts_add_desktop_btn}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <DockPanel VerticalAlignment="Center">
                     <Button x:Name="RefreshBtn"
                             DockPanel.Dock="Left"
-                            Width="32"
+                            Width="34"
+                            MinHeight="34"
                             Padding="0"
-                            Margin="0,0,8,0"
+                            Margin="0,0,9,0"
                             VerticalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center"

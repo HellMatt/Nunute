@@ -110,10 +110,11 @@
                 </Setter>
             </Style>
 
-            <Style x:Key="PrimaryAccentButtonStyle" TargetType="{x:Type Button}">
-                <Setter Property="Background" Value="{DynamicResource PrimaryAccentBrush}" />
-                <Setter Property="Foreground" Value="#FFFFFF" />
-                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryAccentHoverBrush}" />
+            <Style x:Key="SecondaryActionButtonStyle" TargetType="{x:Type Button}">
+                <Setter Property="MinHeight" Value="34" />
+                <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Cursor" Value="Hand" />
@@ -124,31 +125,69 @@
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="4"
+                                    CornerRadius="5"
                                     Padding="{TemplateBinding Padding}">
-                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                <ContentPresenter HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PrimaryAccentHoverBrush}" />
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#0284C7" />
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBgBrush}" />
                                 </Trigger>
                                 <Trigger Property="IsPressed" Value="True">
-                                    <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
-                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlBgBrush}" />
-                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
                                     <Setter Property="Foreground" Value="{DynamicResource ControlDisabledTextBrush}" />
-                                    <Setter TargetName="Bd" Property="Opacity" Value="0.75" />
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.65" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
-			
-			<Style x:Key="DangerButtonStyle" TargetType="{x:Type Button}">
+
+            <Style x:Key="PrimaryAccentButtonStyle" TargetType="{x:Type Button}">
+                <Setter Property="MinHeight" Value="34" />
+                <Setter Property="Background" Value="#0284C7" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+                <Setter Property="BorderBrush" Value="#0369A1" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type Button}">
+                            <Border x:Name="Bd"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="5"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#0369A1" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Bd" Property="Background" Value="#5A8FB2" />
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#497B9C" />
+                                    <Setter Property="Foreground" Value="#E2E8F0" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="DangerButtonStyle" TargetType="{x:Type Button}">
+                <Setter Property="MinHeight" Value="34" />
                 <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
                 <Setter Property="Foreground" Value="#FFFFFF" />
                 <Setter Property="BorderBrush" Value="{DynamicResource DangerHoverBrush}" />
@@ -162,10 +201,10 @@
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="4"
+                                    CornerRadius="5"
                                     Padding="{TemplateBinding Padding}">
-                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                <ContentPresenter HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">

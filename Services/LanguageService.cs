@@ -276,7 +276,9 @@ public class LanguageService
         ["placeholder_shortcut_url"] = "URL (ex. https://intranet.domaine.fr)",
         ["placeholder_shortcut_icon"] = "Icône : URL, .ico, .png (vide = favicon auto)",
         ["placeholder_shortcuts_filter"] = "Filtrer les raccourcis configurés...",
-        ["settings_shortcut_delete_multi_confirm"] = "Voulez-vous vraiment supprimer les {0} raccourcis sélectionnés ?"
+        ["settings_shortcut_delete_multi_confirm"] = "Voulez-vous vraiment supprimer les {0} raccourcis sélectionnés ?",
+		["theme_btn"] = "Thème",
+        ["lang_btn_tooltip"] = "Changer la langue de l'interface"
     };
 
     private static Dictionary<string, string> CreateEnglishEntries() => new()
@@ -462,6 +464,8 @@ public class LanguageService
         ["placeholder_shortcut_url"] = "URL (e.g. https://intranet.domain.com)",
         ["placeholder_shortcut_icon"] = "Icon: URL, .ico, .png (empty = auto favicon)",
         ["placeholder_shortcuts_filter"] = "Filter configured shortcuts...",
-        ["settings_shortcut_delete_multi_confirm"] = "Are you sure you want to delete the {0} selected shortcuts?"
+        ["settings_shortcut_delete_multi_confirm"] = "Are you sure you want to delete the {0} selected shortcuts?",
+		["theme_btn"] = "Theme",
+        ["lang_btn_tooltip"] = "Change interface language"
     };
 }

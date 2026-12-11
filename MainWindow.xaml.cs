@@ -96,20 +96,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         UpdateThemeButtonVisual();
         UpdateAdminStatusVisual();
-
-        LangCombo.ItemsSource = App.Language.AvailableLanguages;
-        LangCombo.SelectedItem = App.Language.CurrentLanguage;
-        LangCombo.SelectionChanged += (_, _) =>
-        {
-            if (LangCombo.SelectedItem is string code)
-            {
-                App.Language.SetLanguage(code);
-                UpdateThemeButtonVisual();
-                RefreshLocalizedSizeTexts();
-                UpdateFilterCounts();
-                UpdateActionButtons();
-            }
-        };
+        UpdateLanguageButtonVisual();
 
         BindAppsFromConfig();
         BindShortcutsFromService();
@@ -1754,7 +1741,7 @@ public partial class MainWindow : Window
             string tipFmt = TryFindResource("main_update_badge_tooltip") as string
                             ?? "New version v{0} available on GitHub";
 
-            UpdateBadgeBtn.Content = string.Format(labelFmt, info.LatestVersion);
+            UpdateBadgeLabel.Text = string.Format(labelFmt, info.LatestVersion);
             UpdateBadgeBtn.ToolTip = string.Format(tipFmt, info.LatestVersion);
             UpdateBadgeBtn.Visibility = Visibility.Visible;
 
@@ -1973,5 +1960,49 @@ public partial class MainWindow : Window
             app.IsChecked = true;
 
         await RunBatchAsync(targets, uninstall: false, silent: cli.Silent, showSummaryDialog: !cli.Silent);
+    }
+	
+	private void UpdateLanguageButtonVisual()
+    {
+        if (LangBtnLabel is null)
+            return;
+
+        LangBtnLabel.Text = $"{App.Language.CurrentLanguage.ToUpperInvariant()} ▾";
+    }
+
+    private void OnLanguageMenuClick(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu();
+
+        foreach (string code in App.Language.AvailableLanguages)
+        {
+            string label = code.Equals("fr", StringComparison.OrdinalIgnoreCase)
+                ? "Français (FR)"
+                : "English (EN)";
+
+            var item = new MenuItem
+            {
+                Header = label,
+                IsCheckable = true,
+                IsChecked = string.Equals(App.Language.CurrentLanguage, code, StringComparison.OrdinalIgnoreCase)
+            };
+
+            string targetCode = code;
+            item.Click += (_, _) =>
+            {
+                App.Language.SetLanguage(targetCode);
+                UpdateLanguageButtonVisual();
+                UpdateThemeButtonVisual();
+                RefreshLocalizedSizeTexts();
+                UpdateFilterCounts();
+                UpdateActionButtons();
+            };
+
+            menu.Items.Add(item);
+        }
+
+        LangBtn.ContextMenu = menu;
+        menu.PlacementTarget = LangBtn;
+        menu.IsOpen = true;
     }
 }
