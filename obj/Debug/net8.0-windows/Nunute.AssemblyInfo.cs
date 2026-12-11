@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Nunute")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.3.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.3.0+0b13e0d70d94ffab7f974b1ab39e1aa5c5aa1ec6")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.3.0+1a5d0ed3215f4caf91036bb314176c651758bb70")]
 [assembly: System.Reflection.AssemblyProductAttribute("Nunute")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Nunute")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.3.0.0")]

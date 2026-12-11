@@ -1,0 +1,319 @@
+<Window x:Class="Nunute.SystemInfoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource sysinfo_window_title}"
+        Width="980"
+        Height="690"
+        MinWidth="920"
+        MinHeight="660"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        FontFamily="Segoe UI"
+        FontSize="12.5"
+        Icon="Assets/nunute-icon-256.png">
+
+    <Window.Resources>
+        <Style x:Key="SelectableValueTextStyle" TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,3,8,3" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="14">
+        <!-- En-tête -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <TextBlock Text="{DynamicResource sysinfo_window_title}"
+                       FontSize="17"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource PrimaryTextBrush}" />
+            <TextBlock Text="{DynamicResource sysinfo_subtitle}"
+                       FontSize="12"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       Margin="0,2,0,0" />
+        </StackPanel>
+
+        <!-- Barre d'actions du bas -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="RefreshInfoBtn"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Padding="12,6"
+                        Margin="0,0,8,0"
+                        Click="OnRefreshClick">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Path Width="13" Height="13"
+                              Stretch="Uniform"
+                              Margin="0,0,6,0"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Data="M12,4V1L16,5L12,9V6A6,6 0 0,0 6,12C6,13 6.25,13.97 6.7,14.8L5.24,16.26C4.46,15.03 4,13.57 4,12A8,8 0 0,1 12,4M12,18A6,6 0 0,0 18,12C18,11 17.75,10.03 17.3,9.2L18.76,7.74C19.54,8.97 20,10.43 20,12A8,8 0 0,1 12,20V23L8,19L12,15V18Z" />
+                        <TextBlock Text="{DynamicResource sysinfo_refresh_btn}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="CopySheetBtn"
+                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                        Padding="14,6"
+                        Margin="0,0,8,0"
+                        Click="OnCopySheetClick">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Path Width="14" Height="14"
+                              Stretch="Uniform"
+                              Margin="0,0,7,0"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" />
+                        <TextBlock Text="{DynamicResource sysinfo_copy_btn}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_close_btn}"
+                        Padding="14,6"
+                        IsCancel="True"
+                        Click="OnCloseClick" />
+            </StackPanel>
+
+            <TextBlock x:Name="InfoStatusText"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       Foreground="#22C55E"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <!-- Corps défilable -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- Ligne 1 : Système + Matériel -->
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Carte Système -->
+                    <Border Grid.Column="0"
+                            Background="{DynamicResource CardBgBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource sysinfo_sec_system}"
+                                       FontSize="13.5"
+                                       FontWeight="Bold"
+                                       Margin="0,0,0,8" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="135" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_hostname}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="HostNameBox" Grid.Row="0" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_domain}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="DomainBox" Grid.Row="1" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_user}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="UserBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_os}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="OsBox" Grid.Row="3" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_build}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="BuildBox" Grid.Row="4" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_uptime}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="UptimeBox" Grid.Row="5" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Carte Matériel -->
+                    <Border Grid.Column="2"
+                            Background="{DynamicResource CardBgBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="11">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource sysinfo_sec_hardware}"
+                                       FontSize="13.5"
+                                       FontWeight="Bold"
+                                       Margin="0,0,0,6" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="135" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_manufacturer}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="ManufacturerBox" Grid.Row="0" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_model}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="ModelBox" Grid.Row="1" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_motherboard}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="MotherboardBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_serial}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="SerialBox" Grid.Row="3" Grid.Column="1" Foreground="#38BDF8" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_bios}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="BiosBox" Grid.Row="4" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_cpu}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="CpuBox" Grid.Row="5" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_ram}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="RamBox" Grid.Row="6" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+
+                                <TextBlock Grid.Row="7" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_gpu}" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBox x:Name="GpuBox" Grid.Row="7" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Ligne 2 : Stockage -->
+                <Border Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="12"
+                        Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource sysinfo_sec_disks}"
+                                   FontSize="13.5"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,8" />
+
+                        <ItemsControl x:Name="DisksListControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="180" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="210" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding DriveLetter}" FontWeight="Bold" />
+                                            <TextBlock Text="{Binding Label, StringFormat=' ({0})'}"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        </StackPanel>
+
+                                        <ProgressBar Grid.Column="1"
+                                                     Height="10"
+                                                     Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{Binding UsedPercent, Mode=OneWay}"
+                                                     Margin="8,0,12,0"
+                                                     VerticalAlignment="Center" />
+
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding SizeSummary}"
+                                                   HorizontalAlignment="Right"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Ligne 3 : Réseau -->
+                <Border Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource sysinfo_sec_network}"
+                                   FontSize="13.5"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,8" />
+
+                        <ItemsControl x:Name="NetworkListControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource ControlBgBrush}"
+                                            CornerRadius="5"
+                                            Padding="9,6"
+                                            Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right"
+                                                           Text="{Binding Speed}"
+                                                           FontSize="11.5"
+                                                           Foreground="#38BDF8"
+                                                           FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+                                                <TextBlock Text="{Binding Description, StringFormat=' — {0}'}"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+
+                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                <TextBlock Text="IPv4 : " Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                <TextBox Text="{Binding Ipv4Addresses, Mode=OneWay}"
+                                                         Margin="0,0,16,0"
+                                                         Style="{StaticResource SelectableValueTextStyle}" />
+                                                <TextBlock Text="MAC : " Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                <TextBox Text="{Binding MacAddress, Mode=OneWay}"
+                                                         Margin="0,0,16,0"
+                                                         Style="{StaticResource SelectableValueTextStyle}" />
+                                                <TextBlock Text="GW : " Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                <TextBox Text="{Binding Gateway, Mode=OneWay}"
+                                                         Margin="0,0,16,0"
+                                                         Style="{StaticResource SelectableValueTextStyle}" />
+                                                <TextBlock Text="DNS : " Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                <TextBox Text="{Binding DnsServers, Mode=OneWay}"
+                                                         Style="{StaticResource SelectableValueTextStyle}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

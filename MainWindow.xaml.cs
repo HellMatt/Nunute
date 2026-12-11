@@ -77,7 +77,18 @@ public partial class MainWindow : Window
     private readonly IconService _icons = new();
     private readonly AppSizeService _sizes = new();
     private readonly ShortcutService _shortcutsService = new();
+	private readonly DebloatService _debloat = new();
+	private readonly MaintenanceService _maintenance = new();
+	
+	private readonly DiskAnalyzerService _diskAnalyzer = new();
+    private CancellationTokenSource? _diskScanCts;
+    private DiskScanResult? _lastDiskScan;
+    private DiskNode? _currentTreemapRoot;
 
+    private bool IsDiskSpaceTabActive => NavDiskSpaceBtn?.IsChecked == true;
+	
+	private List<DebloatTaskItem> _allDebloatTasks = new();
+    private List<DebloatCategoryGroup> _currentDebloatGroups = new(); 
     private List<AppEntry> _allApps = new();
     private List<WebShortcut> _allShortcuts = new();
     private List<WebShortcut> _filteredShortcuts = new();
@@ -87,6 +98,7 @@ public partial class MainWindow : Window
     private bool _wingetAvailable = true;
     private bool _isBusy;
     private bool _isTwoColumnLayout;
+	private bool IsDebloatTabActive => NavDebloatBtn?.IsChecked == true;
     private int _scanSpinCount;
 
     private bool IsShortcutsTabActive => NavShortcutsBtn?.IsChecked == true;
@@ -103,6 +115,9 @@ public partial class MainWindow : Window
         RefreshPresetsCombo();
         RebuildGroups();
         RebuildShortcutsList();
+		BindDebloatTasks();
+        RebuildDebloatGroups();
+		PopulateDiskDriveCombo();
         UpdateFilterCounts();
         StatusText.Text = Res("status_ready");
 
@@ -135,23 +150,212 @@ public partial class MainWindow : Window
 
     private void OnNavTabChanged(object sender, RoutedEventArgs e)
     {
-        if (!IsInitialized || ApplicationsView is null || ShortcutsView is null)
+        if (!IsInitialized || ApplicationsView is null || ShortcutsView is null || DebloatView is null || DiskSpaceView is null)
             return;
 
+        bool showApps = NavApplicationsBtn.IsChecked == true;
         bool showShortcuts = NavShortcutsBtn.IsChecked == true;
-        ApplicationsView.Visibility = showShortcuts ? Visibility.Collapsed : Visibility.Visible;
-        ShortcutsView.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
+        bool showDebloat = NavDebloatBtn.IsChecked == true;
+        bool showDiskSpace = NavDiskSpaceBtn.IsChecked == true;
 
-        AppsBottomActions.Visibility = showShortcuts ? Visibility.Collapsed : Visibility.Visible;
+        ApplicationsView.Visibility = showApps ? Visibility.Visible : Visibility.Collapsed;
+        ShortcutsView.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
+        DebloatView.Visibility = showDebloat ? Visibility.Visible : Visibility.Collapsed;
+        DiskSpaceView.Visibility = showDiskSpace ? Visibility.Visible : Visibility.Collapsed;
+
+        AppsBottomActions.Visibility = showApps ? Visibility.Visible : Visibility.Collapsed;
         ShortcutsBottomActions.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
+        DebloatBottomActions.Visibility = showDebloat ? Visibility.Visible : Visibility.Collapsed;
+        if (CreateRestorePointCheckBox is not null)
+            CreateRestorePointCheckBox.Visibility = showDebloat ? Visibility.Visible : Visibility.Collapsed;
 
         if (showShortcuts)
         {
             _shortcutsService.RefreshDesktopStates();
             RebuildShortcutsList();
         }
+        else if (showDebloat)
+        {
+            RefreshDebloatLocalization();
+        }
+        else if (showDiskSpace && DiskDriveCombo.Items.Count == 0)
+        {
+            PopulateDiskDriveCombo();
+        }
 
         UpdateActionButtons();
+    }
+
+    private void BindDebloatTasks()
+    {
+        _allDebloatTasks = _debloat.Tasks.ToList();
+        foreach (DebloatTaskItem task in _allDebloatTasks)
+            task.PropertyChanged += OnDebloatTaskPropertyChanged;
+
+        RefreshDebloatLocalization();
+        _ = RefreshDebloatAppliedStatesAsync(updateRecommendedSelection: true);
+    }
+	
+	private async Task RefreshDebloatAppliedStatesAsync(bool updateRecommendedSelection = false)
+    {
+        Dictionary<string, bool> states = await Task.Run(() => _debloat.EvaluateAppliedStates());
+
+        foreach (DebloatTaskItem task in _allDebloatTasks)
+        {
+            bool applied = states.TryGetValue(task.Id, out bool isApplied) && isApplied;
+            task.IsApplied = applied;
+            if (updateRecommendedSelection)
+                task.IsChecked = task.IncludedInRecommended && !applied;
+        }
+
+        foreach (DebloatCategoryGroup group in _currentDebloatGroups)
+            group.RefreshState();
+
+        UpdateActionButtons();
+    }
+
+    private void RefreshDebloatLocalization()
+    {
+        foreach (DebloatTaskItem task in _allDebloatTasks)
+            task.Title = TryFindResource(task.TitleKey) as string ?? task.DefaultTitle;
+
+        RebuildDebloatGroups();
+    }
+
+    private void OnDebloatTaskPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(DebloatTaskItem.IsChecked))
+        {
+            foreach (DebloatCategoryGroup group in _currentDebloatGroups)
+                group.RefreshState();
+
+            UpdateActionButtons();
+        }
+    }
+
+    private string GetDebloatCategoryTitle(DebloatCategory category) => category switch
+    {
+        DebloatCategory.BloatwareApps => Res("debloat_group_apps"),
+        DebloatCategory.PrivacyTelemetry => Res("debloat_group_privacy"),
+        DebloatCategory.PerformanceTweaks => Res("debloat_group_perf"),
+        DebloatCategory.WorkstationTweaks => Res("debloat_group_workstation"),
+        _ => category.ToString()
+    };
+
+    private void RebuildDebloatGroups()
+    {
+        if (LeftDebloatGroups is null || RightDebloatGroups is null)
+            return;
+
+        string query = DebloatFilterBox?.Text.Trim() ?? string.Empty;
+        IEnumerable<DebloatTaskItem> filtered = _allDebloatTasks;
+
+        if (!string.IsNullOrEmpty(query))
+        {
+            filtered = filtered.Where(t =>
+                t.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                t.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (ClearDebloatFilterBtn is not null)
+            ClearDebloatFilterBtn.Visibility = string.IsNullOrEmpty(DebloatFilterBox?.Text) ? Visibility.Collapsed : Visibility.Visible;
+
+        var expandedStates = _currentDebloatGroups.ToDictionary(g => g.Category, g => g.IsExpanded);
+
+        _currentDebloatGroups = filtered
+            .GroupBy(t => t.Category)
+            .OrderBy(g => (int)g.Key)
+            .Select(g =>
+            {
+                var group = new DebloatCategoryGroup
+                {
+                    Category = g.Key,
+                    Title = GetDebloatCategoryTitle(g.Key),
+                    Tasks = g.ToList(),
+                    IsExpanded = !expandedStates.TryGetValue(g.Key, out bool wasExpanded) || wasExpanded
+                };
+                group.RefreshState();
+                return group;
+            })
+            .ToList();
+
+        double width = ActualWidth > 0 ? ActualWidth : Width;
+        bool useTwoColumns = width >= TwoColumnMinWidth && _currentDebloatGroups.Count > 1;
+
+        if (!useTwoColumns)
+        {
+            DebloatColumnsGapDef.Width = new GridLength(0);
+            DebloatRightColumnDef.Width = new GridLength(0);
+            LeftDebloatGroups.ItemsSource = _currentDebloatGroups;
+            RightDebloatGroups.ItemsSource = null;
+            return;
+        }
+
+        DebloatColumnsGapDef.Width = new GridLength(10);
+        DebloatRightColumnDef.Width = new GridLength(1, GridUnitType.Star);
+
+        int half = (_currentDebloatGroups.Count + 1) / 2;
+        LeftDebloatGroups.ItemsSource = _currentDebloatGroups.Take(half).ToList();
+        RightDebloatGroups.ItemsSource = _currentDebloatGroups.Skip(half).ToList();
+    }
+
+    private void OnDebloatFilterChanged(object sender, TextChangedEventArgs e) => RebuildDebloatGroups();
+
+    private void OnClearDebloatFilterClick(object sender, RoutedEventArgs e)
+    {
+        DebloatFilterBox.Clear();
+        DebloatFilterBox.Focus();
+    }
+
+    private void OnDebloatCategoryCheckBoxClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { DataContext: DebloatCategoryGroup group })
+            group.ToggleAll();
+    }
+
+    private void OnDebloatCategoryTitleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: DebloatCategoryGroup group })
+            group.IsExpanded = !group.IsExpanded;
+    }
+
+    private void OnSelectRecommendedDebloatClick(object sender, RoutedEventArgs e)
+    {
+        foreach (DebloatTaskItem task in _allDebloatTasks)
+            task.IsChecked = task.IncludedInRecommended && !task.IsApplied;
+    }
+
+    private void OnSelectAllDebloatClick(object sender, RoutedEventArgs e)
+    {
+        foreach (DebloatCategoryGroup group in _currentDebloatGroups)
+        {
+            foreach (DebloatTaskItem task in group.Tasks)
+                task.IsChecked = true;
+        }
+    }
+
+    private void OnDeselectAllDebloatClick(object sender, RoutedEventArgs e)
+    {
+        foreach (DebloatTaskItem task in _allDebloatTasks)
+            task.IsChecked = false;
+    }
+
+    private void OnCollapseAllDebloatClick(object sender, RoutedEventArgs e)
+    {
+        foreach (DebloatCategoryGroup group in _currentDebloatGroups)
+            group.IsExpanded = false;
+    }
+
+    private void OnExpandAllDebloatClick(object sender, RoutedEventArgs e)
+    {
+        foreach (DebloatCategoryGroup group in _currentDebloatGroups)
+            group.IsExpanded = true;
+    }
+
+    private async void OnApplyDebloatClick(object sender, RoutedEventArgs e)
+    {
+        List<DebloatTaskItem> selectedTasks = _allDebloatTasks.Where(t => t.IsChecked).ToList();
+        await RunDebloatTasksAsync(selectedTasks);
     }
 
     private void BindShortcutsFromService()
@@ -477,6 +681,28 @@ public partial class MainWindow : Window
             }
             return;
         }
+		
+		if (IsDebloatTabActive)
+        {
+            StartRefreshIconSpin();
+            StatusText.Text = Res("debloat_scanning_status");
+            try
+            {
+                await RefreshDebloatAppliedStatesAsync(updateRecommendedSelection: false);
+                StatusText.Text = Res("status_ready");
+            }
+            finally
+            {
+                StopRefreshIconSpin();
+            }
+            return;
+        }
+		
+		if (IsDiskSpaceTabActive)
+        {
+            await StartDiskScanAsync();
+            return;
+        }
 
         _isBusy = true;
         UpdateActionButtons();
@@ -653,6 +879,37 @@ public partial class MainWindow : Window
         menu.Items.Add(BuildRuntimeSubmenu("advanced_group_redist", SystemRedistRuntimes));
         menu.Items.Add(BuildRuntimeSubmenu("advanced_group_java", JavaRuntimes));
 
+		menu.Items.Add(new Separator());
+
+        var postDeployMenu = new MenuItem
+        {
+            Header = Res("adv_postdeploy_header"),
+            IsEnabled = !_isBusy
+        };
+
+        var fullPostDeployItem = new MenuItem
+        {
+            Header = Res("adv_postdeploy_full"),
+            FontWeight = FontWeights.SemiBold
+        };
+        fullPostDeployItem.Click += async (_, _) => await RunMaintenanceAsync(MaintenanceTaskKind.FullPostDeploy);
+        postDeployMenu.Items.Add(fullPostDeployItem);
+        postDeployMenu.Items.Add(new Separator());
+
+        var cleanTempItem = new MenuItem { Header = Res("adv_clean_temp") };
+        cleanTempItem.Click += async (_, _) => await RunMaintenanceAsync(MaintenanceTaskKind.CleanTempFiles);
+        postDeployMenu.Items.Add(cleanTempItem);
+
+        var dismItem = new MenuItem { Header = Res("adv_dism_cleanup") };
+        dismItem.Click += async (_, _) => await RunMaintenanceAsync(MaintenanceTaskKind.DismComponentCleanup);
+        postDeployMenu.Items.Add(dismItem);
+
+        var wuItem = new MenuItem { Header = Res("adv_windows_update") };
+        wuItem.Click += async (_, _) => await RunMaintenanceAsync(MaintenanceTaskKind.WindowsUpdateScan);
+        postDeployMenu.Items.Add(wuItem);
+
+        menu.Items.Add(postDeployMenu);
+
         AdvancedBtn.ContextMenu = menu;
         menu.PlacementTarget = AdvancedBtn;
         menu.IsOpen = true;
@@ -683,6 +940,359 @@ public partial class MainWindow : Window
             .ToList();
 
         await RunBatchAsync(targets, uninstall: false, silent: true, showSummaryDialog: true);
+    }
+
+	private bool EnsureAdminForMaintenance()
+    {
+        if (IsRunningAsAdministrator())
+            return true;
+
+        MessageBoxResult choice = MessageBox.Show(
+            this,
+            Res("adv_dism_admin_required"),
+            Res("adv_postdeploy_header"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (choice == MessageBoxResult.Yes)
+            OnRelaunchAdminClick(this, new RoutedEventArgs());
+
+        return false;
+    }
+
+    private async Task RunMaintenanceAsync(MaintenanceTaskKind kind)
+    {
+        if (_isBusy)
+            return;
+
+        if (kind == MaintenanceTaskKind.WindowsUpdateScan)
+        {
+            LiveLogDrawer.Visibility = Visibility.Visible;
+            AppendLiveLog($"=== {Res("adv_windows_update")} ===");
+            _maintenance.TriggerWindowsUpdateScan(line => AppendLiveLog(line));
+            StatusText.Text = Res("adv_wu_triggered");
+            return;
+        }
+
+        bool needsDism = kind is MaintenanceTaskKind.DismComponentCleanup or MaintenanceTaskKind.FullPostDeploy;
+        if (needsDism && !EnsureAdminForMaintenance())
+            return;
+
+        if (needsDism)
+        {
+            MessageBoxResult confirm = MessageBox.Show(
+                this,
+                Res("adv_dism_confirm"),
+                Res("adv_postdeploy_header"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes)
+                return;
+        }
+
+        _isBusy = true;
+        _batchCts = new CancellationTokenSource();
+        CancellationToken ct = _batchCts.Token;
+
+        UpdateActionButtons();
+        CancelBatchBtn.Visibility = Visibility.Visible;
+        CancelBatchBtn.IsEnabled = true;
+
+        int totalSteps = kind == MaintenanceTaskKind.FullPostDeploy ? 3 : 1;
+        ActionProgress.Minimum = 0;
+        ActionProgress.Maximum = totalSteps;
+        ActionProgress.Value = 0;
+        ActionProgress.IsIndeterminate = totalSteps == 1;
+        ActionProgress.Visibility = Visibility.Visible;
+        LiveLogDrawer.Visibility = Visibility.Visible;
+        LiveLogIndicator.Visibility = Visibility.Visible;
+
+        int succeeded = 0;
+        bool isAdmin = IsRunningAsAdministrator();
+        void OnOutputLine(string line) => Dispatcher.InvokeAsync(() => AppendLiveLog(line));
+
+        try
+        {
+            if (kind is MaintenanceTaskKind.CleanTempFiles or MaintenanceTaskKind.FullPostDeploy)
+            {
+                string stepTitle = Res("adv_clean_temp");
+                StatusText.Text = string.Format(Res("adv_postdeploy_running"), stepTitle);
+                AppendLiveLog($"=== {stepTitle} ===");
+
+                var sw = Stopwatch.StartNew();
+                bool ok = await _maintenance.CleanTempFilesAsync(isAdmin, OnOutputLine, ct);
+                sw.Stop();
+
+                if (ok)
+                    succeeded++;
+
+                App.History.Add(new HistoryEntry
+                {
+                    Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    Action = "Maintenance",
+                    AppName = stepTitle,
+                    WingetId = "CleanTempFiles",
+                    Success = ok,
+                    Duration = $"{sw.Elapsed.TotalSeconds:0.0}s"
+                });
+
+                if (totalSteps > 1)
+                    ActionProgress.Value++;
+            }
+
+            if (!ct.IsCancellationRequested &&
+                kind is MaintenanceTaskKind.DismComponentCleanup or MaintenanceTaskKind.FullPostDeploy)
+            {
+                string stepTitle = Res("adv_dism_cleanup");
+                StatusText.Text = string.Format(Res("adv_postdeploy_running"), stepTitle);
+                AppendLiveLog($"=== {stepTitle} ===");
+
+                var sw = Stopwatch.StartNew();
+                bool ok = await _maintenance.RunDismComponentCleanupAsync(OnOutputLine, ct);
+                sw.Stop();
+
+                if (ok)
+                    succeeded++;
+
+                App.History.Add(new HistoryEntry
+                {
+                    Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    Action = "Maintenance",
+                    AppName = stepTitle,
+                    WingetId = "DISM.StartComponentCleanup",
+                    Success = ok,
+                    Duration = $"{sw.Elapsed.TotalSeconds:0.0}s"
+                });
+
+                if (totalSteps > 1)
+                    ActionProgress.Value++;
+            }
+
+            if (!ct.IsCancellationRequested && kind == MaintenanceTaskKind.FullPostDeploy)
+            {
+                string stepTitle = Res("adv_windows_update");
+                StatusText.Text = string.Format(Res("adv_postdeploy_running"), stepTitle);
+                AppendLiveLog($"=== {stepTitle} ===");
+
+                _maintenance.TriggerWindowsUpdateScan(OnOutputLine);
+                succeeded++;
+                ActionProgress.Value++;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            App.Logs.Info("[Maintenance] Opération post-déploiement annulée par l'utilisateur.");
+        }
+        finally
+        {
+            bool wasCancelled = ct.IsCancellationRequested;
+            _batchCts.Dispose();
+            _batchCts = null;
+
+            _isBusy = false;
+            CancelBatchBtn.Visibility = Visibility.Collapsed;
+            ActionProgress.IsIndeterminate = false;
+            ActionProgress.Visibility = Visibility.Collapsed;
+            LiveLogIndicator.Visibility = Visibility.Collapsed;
+
+            UpdateActionButtons();
+            StatusText.Text = wasCancelled
+                ? Res("status_cancelled")
+                : string.Format(Res("adv_postdeploy_done"), succeeded, totalSteps);
+        }
+    }
+
+    private bool EnsureAdminForDebloat()
+    {
+        if (IsRunningAsAdministrator())
+            return true;
+
+        MessageBoxResult choice = MessageBox.Show(
+            this,
+            Res("debloat_admin_required"),
+            Res("debloat_menu_btn"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (choice == MessageBoxResult.Yes)
+            OnRelaunchAdminClick(this, new RoutedEventArgs());
+
+        return false;
+    }
+
+    private async Task RunDebloatTasksAsync(IReadOnlyList<DebloatTaskItem> tasks)
+    {
+        if (_isBusy || tasks.Count == 0)
+            return;
+
+        if (!EnsureAdminForDebloat())
+            return;
+
+        string confirm = string.Format(Res("debloat_confirm_prompt"), tasks.Count);
+        if (MessageBox.Show(this, confirm, Res("debloat_menu_btn"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        bool createRestorePoint = CreateRestorePointCheckBox?.IsChecked == true;
+
+        _isBusy = true;
+        _batchCts = new CancellationTokenSource();
+        CancellationToken ct = _batchCts.Token;
+
+        UpdateActionButtons();
+        CancelBatchBtn.Visibility = Visibility.Visible;
+        CancelBatchBtn.IsEnabled = true;
+
+        ActionProgress.Minimum = 0;
+        ActionProgress.Maximum = tasks.Count;
+        ActionProgress.Value = 0;
+        ActionProgress.Visibility = Visibility.Visible;
+        LiveLogDrawer.Visibility = Visibility.Visible;
+        LiveLogIndicator.Visibility = Visibility.Visible;
+
+        int succeeded = 0;
+        bool abortedByRestorePoint = false;
+        void OnOutputLine(string line) => Dispatcher.InvokeAsync(() => AppendLiveLog(line));
+
+        try
+        {
+            if (createRestorePoint)
+            {
+                string rpTitle = Res("debloat_creating_restore_point");
+                StatusText.Text = rpTitle;
+                AppendLiveLog($"=== {rpTitle} ===");
+                ActionProgress.IsIndeterminate = true;
+
+                var rpSw = Stopwatch.StartNew();
+                string rpDescription = $"Nunute Debloat ({DateTime.Now:yyyy-MM-dd HH:mm})";
+                bool rpOk = await _debloat.CreateSystemRestorePointAsync(rpDescription, OnOutputLine, ct);
+                rpSw.Stop();
+
+                ActionProgress.IsIndeterminate = false;
+
+                App.History.Add(new HistoryEntry
+                {
+                    Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    Action = "RestorePoint",
+                    AppName = rpDescription,
+                    WingetId = "SystemRestore",
+                    Success = rpOk,
+                    Duration = $"{rpSw.Elapsed.TotalSeconds:0.0}s"
+                });
+
+                if (!rpOk)
+                {
+                    MessageBoxResult proceed = MessageBox.Show(
+                        this,
+                        Res("debloat_restore_point_failed_prompt"),
+                        Res("debloat_menu_btn"),
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+
+                    if (proceed != MessageBoxResult.Yes)
+                    {
+                        abortedByRestorePoint = true;
+                        return;
+                    }
+                }
+            }
+
+            foreach (DebloatTaskItem task in tasks)
+            {
+                if (ct.IsCancellationRequested)
+                    break;
+
+                string title = TryFindResource(task.TitleKey) as string ?? task.DefaultTitle;
+                StatusText.Text = string.Format(Res("debloat_running_status"), title);
+                AppendLiveLog($"=== {title} ===");
+
+                var sw = Stopwatch.StartNew();
+                bool ok = await _debloat.ExecuteTaskAsync(task, OnOutputLine, ct);
+                sw.Stop();
+
+                if (ok)
+                    succeeded++;
+
+                App.History.Add(new HistoryEntry
+                {
+                    Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    Action = "Debloat",
+                    AppName = title,
+                    WingetId = task.Id,
+                    Success = ok,
+                    Duration = $"{sw.Elapsed.TotalSeconds:0.0}s"
+                });
+
+                ActionProgress.Value++;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            App.Logs.Info("[Debloat] Opération annulée par l'utilisateur.");
+        }
+        finally
+        {
+            bool wasCancelled = ct.IsCancellationRequested || abortedByRestorePoint;
+            _batchCts.Dispose();
+            _batchCts = null;
+
+            _isBusy = false;
+            CancelBatchBtn.Visibility = Visibility.Collapsed;
+            ActionProgress.IsIndeterminate = false;
+            ActionProgress.Visibility = Visibility.Collapsed;
+            LiveLogIndicator.Visibility = Visibility.Collapsed;
+
+            if (_wingetAvailable)
+                await ScanAppsAsync();
+
+            await RefreshDebloatAppliedStatesAsync(updateRecommendedSelection: false);
+            UpdateActionButtons();
+            StatusText.Text = wasCancelled
+                ? Res("status_cancelled")
+                : string.Format(Res("debloat_done_status"), succeeded, tasks.Count);
+        }
+    }
+	
+    private async void OnRestoreDebloatDefaultsClick(object sender, RoutedEventArgs e)
+    {
+        await RunRestoreDebloatDefaultsAsync();
+    }
+
+    private async Task RunRestoreDebloatDefaultsAsync()
+    {
+        if (_isBusy)
+            return;
+
+        if (!EnsureAdminForDebloat())
+            return;
+
+        if (MessageBox.Show(this, Res("debloat_restore_confirm"), Res("debloat_menu_btn"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        _isBusy = true;
+		await RefreshDebloatAppliedStatesAsync(updateRecommendedSelection: false);
+        UpdateActionButtons();
+        ActionProgress.IsIndeterminate = true;
+        ActionProgress.Visibility = Visibility.Visible;
+        LiveLogDrawer.Visibility = Visibility.Visible;
+        LiveLogIndicator.Visibility = Visibility.Visible;
+
+        try
+        {
+            bool ok = await _debloat.RestoreDefaultsAsync(
+                line => Dispatcher.InvokeAsync(() => AppendLiveLog(line)),
+                CancellationToken.None);
+
+            StatusText.Text = string.Format(Res("debloat_done_status"), ok ? 1 : 0, 1);
+        }
+        finally
+        {
+            _isBusy = false;
+            ActionProgress.IsIndeterminate = false;
+            ActionProgress.Visibility = Visibility.Collapsed;
+            LiveLogIndicator.Visibility = Visibility.Collapsed;
+            UpdateActionButtons();
+        }
     }
 
     private async Task ScanAppsAsync()
@@ -965,6 +1575,7 @@ public partial class MainWindow : Window
             UpdateCategoryColumnsLayout();
 
         RebuildShortcutsList();
+		RebuildDebloatGroups();
     }
 
     private void UpdateResetButtonState()
@@ -987,6 +1598,18 @@ public partial class MainWindow : Window
         if (RefreshBtn is not null)
             RefreshBtn.IsEnabled = !_isBusy;
 
+        int totalExportableItems =
+            _allApps.Count(a => a.IsChecked) +
+            _allDebloatTasks.Count(t => t.IsChecked) +
+            _allShortcuts.Count(s => s.IsChecked);
+
+        if (ExportPs1Btn is not null)
+        {
+            ExportPs1Btn.Visibility = IsDiskSpaceTabActive ? Visibility.Collapsed : Visibility.Visible;
+            ExportPs1Btn.IsEnabled = !_isBusy && totalExportableItems > 0;
+        }		
+		
+
         if (IsShortcutsTabActive)
         {
             int selectedShortcuts = _allShortcuts.Count(s => s.IsChecked);
@@ -997,6 +1620,31 @@ public partial class MainWindow : Window
 
             if (AddShortcutsBtn is not null)
                 AddShortcutsBtn.IsEnabled = !_isBusy && selectedShortcuts > 0;
+            return;
+        }
+		
+		if (IsDebloatTabActive)
+        {
+            int selectedDebloat = _allDebloatTasks.Count(t => t.IsChecked);
+            SelectionCountText.Text = string.Format(
+                Res("debloat_selection_count"),
+                selectedDebloat,
+                _allDebloatTasks.Count);
+
+            if (CreateRestorePointCheckBox is not null)
+                CreateRestorePointCheckBox.IsEnabled = !_isBusy;
+            if (ApplyDebloatBtn is not null)
+                ApplyDebloatBtn.IsEnabled = !_isBusy && selectedDebloat > 0;
+            if (RestoreDebloatBtn is not null)
+                RestoreDebloatBtn.IsEnabled = !_isBusy;
+            return;
+        }
+		
+		if (IsDiskSpaceTabActive)
+        {
+            SelectionCountText.Text = _lastDiskScan is not null
+                ? $"{_lastDiskScan.TotalFiles:N0} fichiers — {_lastDiskScan.TotalFolders:N0} dossiers"
+                : string.Empty;
             return;
         }
 
@@ -1014,9 +1662,6 @@ public partial class MainWindow : Window
         {
             SelectionCountText.Text = baseCount;
         }
-
-        if (ExportPs1Btn is not null)
-            ExportPs1Btn.IsEnabled = !_isBusy && checkedApps.Count > 0;
 
         DownloadBtn.IsEnabled = !_isBusy && _wingetAvailable && checkedApps.Count > 0;
         UninstallBtn.IsEnabled = !_isBusy && _wingetAvailable &&
@@ -1321,6 +1966,16 @@ public partial class MainWindow : Window
                 ShortcutFilterBox.Focus();
                 ShortcutFilterBox.SelectAll();
             }
+            else if (IsDebloatTabActive)
+            {
+                DebloatFilterBox.Focus();
+                DebloatFilterBox.SelectAll();
+            }
+			else if (IsDiskSpaceTabActive)
+            {
+                DiskFilterBox.Focus();
+                DiskFilterBox.SelectAll();
+            }
             else
             {
                 FilterBox.Focus();
@@ -1337,6 +1992,11 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             OnDownloadClick(sender, new RoutedEventArgs());
+        }
+		else if (IsDebloatTabActive && Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Enter && ApplyDebloatBtn.IsEnabled)
+        {
+            e.Handled = true;
+            OnApplyDebloatClick(sender, new RoutedEventArgs());
         }
         else if (!IsShortcutsTabActive && e.Key == Key.Escape && !_isBusy && ResetFiltersBtn.IsEnabled)
         {
@@ -1707,6 +2367,15 @@ public partial class MainWindow : Window
         var about = new AboutWindow(_wingetAvailable, wingetVersion) { Owner = this };
         about.ShowDialog();
     }
+	
+	private void OnSystemInfoClick(object sender, RoutedEventArgs e)
+    {
+        var win = new SystemInfoWindow
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
 
     private async void OnSettingsClick(object sender, RoutedEventArgs e)
     {
@@ -1794,125 +2463,290 @@ public partial class MainWindow : Window
 
     private void OnExportPs1Click(object sender, RoutedEventArgs e)
     {
-        var selectedApps = _allApps.Where(a => a.IsChecked).ToList();
-        if (selectedApps.Count == 0)
+        List<AppEntry> selectedApps = _allApps.Where(a => a.IsChecked).ToList();
+        List<DebloatTaskItem> selectedDebloat = _allDebloatTasks.Where(t => t.IsChecked).ToList();
+        List<WebShortcut> selectedShortcuts = _allShortcuts.Where(s => s.IsChecked).ToList();
+
+        if (selectedApps.Count == 0 && selectedDebloat.Count == 0 && selectedShortcuts.Count == 0)
             return;
 
-        string profileName = ((PresetCombo.SelectedItem as AppPreset)?.Name ?? "Nunute")
-            .Replace(" ", "_");
+        bool includeRestorePoint = selectedDebloat.Count > 0 && CreateRestorePointCheckBox?.IsChecked == true;
+
+        string baseName = selectedApps.Count > 0 && PresetCombo.SelectedItem is AppPreset preset
+            ? preset.Name.Replace(" ", "_")
+            : "Nunute-Deploy";
 
         var dialog = new SaveFileDialog
         {
-            Title = TryFindResource("main_export_ps1_title") as string ?? "Export PowerShell script",
+            Title = Res("main_export_ps1_title"),
             Filter = "Script PowerShell (*.ps1)|*.ps1",
-            FileName = $"Install-{profileName}-{DateTime.Now:yyyyMMdd}.ps1"
+            FileName = $"{baseName}-{DateTime.Now:yyyyMMdd}.ps1"
         };
 
         if (dialog.ShowDialog(this) != true)
             return;
 
-        string scriptContent = BuildDeploymentPowerShellScript(selectedApps);
+        string scriptContent = BuildDeploymentPowerShellScript(
+            selectedApps,
+            selectedDebloat,
+            includeRestorePoint,
+            selectedShortcuts);
+
         File.WriteAllText(dialog.FileName, scriptContent, new UTF8Encoding(true));
 
-        string doneFmt = TryFindResource("main_export_ps1_done") as string ?? "PowerShell script exported: {0}";
-        StatusText.Text = string.Format(doneFmt, Path.GetFileName(dialog.FileName));
+        StatusText.Text = string.Format(
+            Res("main_export_ps1_summary"),
+            Path.GetFileName(dialog.FileName),
+            selectedApps.Count,
+            selectedDebloat.Count,
+            selectedShortcuts.Count);
     }
 
-    private static string BuildDeploymentPowerShellScript(IReadOnlyList<AppEntry> apps)
+    private string BuildDeploymentPowerShellScript(
+        IReadOnlyList<AppEntry> apps,
+        IReadOnlyList<DebloatTaskItem> debloatTasks,
+        bool includeRestorePoint,
+        IReadOnlyList<WebShortcut> shortcuts)
     {
-        static string EscapePs(string s) => s.Replace("'", "''");
+        static string EscapePs(string s) => (s ?? string.Empty).Replace("'", "''");
 
         var sb = new StringBuilder();
         sb.AppendLine("#Requires -Version 5.1");
-        sb.AppendLine($"# Script de déploiement WinGet généré par Nunute le {DateTime.Now:yyyy-MM-dd HH:mm}");
-        sb.AppendLine($"# Nombre d'applications : {apps.Count}");
+        sb.AppendLine($"# Script de déploiement global généré par Nunute le {DateTime.Now:yyyy-MM-dd HH:mm}");
+        sb.AppendLine($"# Contenu : {apps.Count} application(s), {debloatTasks.Count} optimisation(s) Debloat, {shortcuts.Count} raccourci(s) Bureau");
         sb.AppendLine("param(");
-        sb.AppendLine("    [switch]$Interactive");
+        sb.AppendLine("    [switch]$Interactive,");
+        sb.AppendLine("    [switch]$SkipDebloat,");
+        sb.AppendLine("    [switch]$SkipApps,");
+        sb.AppendLine("    [switch]$SkipShortcuts");
         sb.AppendLine(")");
         sb.AppendLine();
         sb.AppendLine("$ErrorActionPreference = 'Continue'");
         sb.AppendLine("$ProgressPreference = 'SilentlyContinue'");
+        sb.AppendLine("[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12");
         sb.AppendLine();
-        sb.AppendLine("function Test-WinGetReady {");
-        sb.AppendLine("    $winApps = Join-Path $env:LOCALAPPDATA 'Microsoft\\WindowsApps'");
-        sb.AppendLine("    if ((Test-Path $winApps) -and ($env:PATH -notlike \"*$winApps*\")) {");
-        sb.AppendLine("        $env:PATH = \"$winApps;$env:PATH\"");
-        sb.AppendLine("    }");
-        sb.AppendLine("    return [bool](Get-Command winget -ErrorAction SilentlyContinue)");
-        sb.AppendLine("}");
-        sb.AppendLine();
-        sb.AppendLine("function Install-WinGetIfMissing {");
-        sb.AppendLine("    if (Test-WinGetReady) { return $true }");
-        sb.AppendLine("    Write-Host 'WinGet est absent. Tentative d''installation automatique...' -ForegroundColor Yellow");
-        sb.AppendLine("    try {");
-        sb.AppendLine("        Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop");
-        sb.AppendLine("        if (Test-WinGetReady) { return $true }");
-        sb.AppendLine("    } catch {}");
-        sb.AppendLine("    $tmpDir = Join-Path $env:TEMP ('Nunute-WinGet-' + [guid]::NewGuid().ToString('N'))");
-        sb.AppendLine("    New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null");
-        sb.AppendLine("    try {");
-        sb.AppendLine("        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12");
-        sb.AppendLine("        $headers = @{ 'User-Agent' = 'Nunute-Deploy' }");
-        sb.AppendLine("        $vcLibs = Join-Path $tmpDir 'Microsoft.VCLibs.x64.14.00.Desktop.appx'");
-        sb.AppendLine("        Invoke-WebRequest -Uri 'https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx' -OutFile $vcLibs -UseBasicParsing");
-        sb.AppendLine("        $uiZip = Join-Path $tmpDir 'Microsoft.UI.Xaml.2.8.6.zip'");
-        sb.AppendLine("        $uiDir = Join-Path $tmpDir 'uixaml'");
-        sb.AppendLine("        Invoke-WebRequest -Uri 'https://www.nuget.org/api/v2/package/Microsoft.UI.Xaml/2.8.6' -OutFile $uiZip -UseBasicParsing");
-        sb.AppendLine("        Expand-Archive -Path $uiZip -DestinationPath $uiDir -Force");
-        sb.AppendLine("        $uiAppx = Get-ChildItem -Path $uiDir -Filter '*x64*.appx' -Recurse | Select-Object -First 1");
-        sb.AppendLine("        $bundleUrl = 'https://aka.ms/getwinget'");
-        sb.AppendLine("        try {");
-        sb.AppendLine("            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/microsoft/winget-cli/releases/latest' -Headers $headers");
-        sb.AppendLine("            $asset = $rel.assets | Where-Object { $_.name -like '*.msixbundle' } | Select-Object -First 1");
-        sb.AppendLine("            if ($asset -and $asset.browser_download_url) { $bundleUrl = $asset.browser_download_url }");
-        sb.AppendLine("        } catch {}");
-        sb.AppendLine("        $bundlePath = Join-Path $tmpDir 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'");
-        sb.AppendLine("        Invoke-WebRequest -Uri $bundleUrl -OutFile $bundlePath -Headers $headers -UseBasicParsing");
-        sb.AppendLine("        try { Add-AppxPackage -Path $vcLibs -ErrorAction SilentlyContinue } catch {}");
-        sb.AppendLine("        if ($uiAppx) { try { Add-AppxPackage -Path $uiAppx.FullName -ErrorAction SilentlyContinue } catch {} }");
-        sb.AppendLine("        Add-AppxPackage -Path $bundlePath -ForceApplicationShutdown -ErrorAction Stop");
-        sb.AppendLine("        Start-Sleep -Seconds 1");
-        sb.AppendLine("        if (Test-WinGetReady) { return $true }");
-        sb.AppendLine("    } catch {");
-        sb.AppendLine("        Write-Host \"Erreur lors de l'installation de WinGet : $($_.Exception.Message)\" -ForegroundColor Red");
-        sb.AppendLine("    } finally {");
-        sb.AppendLine("        Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue");
-        sb.AppendLine("    }");
-        sb.AppendLine("    return $false");
-        sb.AppendLine("}");
-        sb.AppendLine();
-        sb.AppendLine("if (-not (Install-WinGetIfMissing)) {");
-        sb.AppendLine("    Write-Host 'Impossible d''installer ou de détecter WinGet sur ce poste.' -ForegroundColor Red");
-        sb.AppendLine("    exit 1");
-        sb.AppendLine("}");
-        sb.AppendLine();
-        sb.AppendLine("$packages = @(");
+        sb.AppendLine("$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)");
 
-        foreach (AppEntry app in apps)
+        // --- SECTION 1 : POINT DE RESTAURATION & DEBLOAT ---
+        if (debloatTasks.Count > 0)
         {
-            sb.AppendLine($"    @{{ Name = '{EscapePs(app.Name)}'; Id = '{EscapePs(app.WingetId)}'; Scope = '{EscapePs(app.Scope)}'; Override = '{EscapePs(app.OverrideArgs)}' }}");
+            sb.AppendLine();
+            sb.AppendLine("# ============================================================================");
+            sb.AppendLine("# 1. POINT DE RESTAURATION & DEBLOAT WINDOWS");
+            sb.AppendLine("# ============================================================================");
+            sb.AppendLine("if (-not $SkipDebloat) {");
+            sb.AppendLine("    if (-not $isAdmin) {");
+            sb.AppendLine("        Write-Warning 'Droits Administrateur absents : certaines tâches Debloat système peuvent être ignorées.'");
+            sb.AppendLine("    }");
+            sb.AppendLine();
+
+            if (includeRestorePoint)
+            {
+                sb.AppendLine("    Write-Host '=== Création du point de restauration système ===' -ForegroundColor Cyan");
+                sb.AppendLine("    $srReg = 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore'");
+                sb.AppendLine("    try {");
+                sb.AppendLine("        Enable-ComputerRestore -Drive $env:SystemDrive -ErrorAction SilentlyContinue");
+                sb.AppendLine("        if (Test-Path $srReg) {");
+                sb.AppendLine("            Set-ItemProperty -Path $srReg -Name 'SystemRestorePointCreationFrequency' -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue");
+                sb.AppendLine("        }");
+                sb.AppendLine($"        Checkpoint-Computer -Description 'Nunute Deploy ({DateTime.Now:yyyy-MM-dd HH:mm})' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop");
+                sb.AppendLine("        Write-Host 'Point de restauration créé.' -ForegroundColor Green");
+                sb.AppendLine("    } catch {");
+                sb.AppendLine("        Write-Warning \"Création du point de restauration ignorée : $($_.Exception.Message)\"");
+                sb.AppendLine("    } finally {");
+                sb.AppendLine("        if (Test-Path $srReg) {");
+                sb.AppendLine("            Remove-ItemProperty -Path $srReg -Name 'SystemRestorePointCreationFrequency' -Force -ErrorAction SilentlyContinue");
+                sb.AppendLine("        }");
+                sb.AppendLine("    }");
+                sb.AppendLine();
+            }
+
+            sb.AppendLine("    $debloatSteps = @(");
+            for (int i = 0; i < debloatTasks.Count; i++)
+            {
+                DebloatTaskItem task = debloatTasks[i];
+                string title = TryFindResource(task.TitleKey) as string ?? task.DefaultTitle;
+                string comma = i < debloatTasks.Count - 1 ? "," : string.Empty;
+
+                sb.AppendLine("        @{");
+                sb.AppendLine($"            Id = '{EscapePs(task.Id)}'");
+                sb.AppendLine($"            Title = '{EscapePs(title)}'");
+                sb.AppendLine("            Action = {");
+                foreach (string rawLine in task.PowerShellScript.Replace("\r\n", "\n").Split('\n'))
+                {
+                    sb.AppendLine("                " + rawLine);
+                }
+                sb.AppendLine("            }");
+                sb.AppendLine($"        }}{comma}");
+            }
+            sb.AppendLine("    )");
+            sb.AppendLine();
+            sb.AppendLine("    foreach ($step in $debloatSteps) {");
+            sb.AppendLine("        Write-Host \"=== Debloat : $($step.Title) ===\" -ForegroundColor Cyan");
+            sb.AppendLine("        try {");
+            sb.AppendLine("            & $step.Action");
+            sb.AppendLine("        } catch {");
+            sb.AppendLine("            Write-Warning \"Erreur sur $($step.Id) : $($_.Exception.Message)\"");
+            sb.AppendLine("        }");
+            sb.AppendLine("    }");
+            sb.AppendLine("}");
         }
 
-        sb.AppendLine(")");
-        sb.AppendLine();
-        sb.AppendLine("$ok = 0; $ko = 0");
-        sb.AppendLine("foreach ($pkg in $packages) {");
-        sb.AppendLine("    Write-Host \"=== Installation de $($pkg.Name) ($($pkg.Id)) ===\" -ForegroundColor Cyan");
-        sb.AppendLine("    $wingetArgs = @('install', '--id', $pkg.Id, '-e', '--accept-package-agreements', '--accept-source-agreements')");
-        sb.AppendLine("    if (-not $Interactive) { $wingetArgs += '--silent' }");
-        sb.AppendLine("    if (-not [string]::IsNullOrWhiteSpace($pkg.Scope)) { $wingetArgs += @('--scope', $pkg.Scope) }");
-        sb.AppendLine("    if (-not [string]::IsNullOrWhiteSpace($pkg.Override)) { $wingetArgs += @('--override', $pkg.Override) }");
-        sb.AppendLine("    & winget @wingetArgs");
-        sb.AppendLine("    if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189 -or $LASTEXITCODE -eq -1978335135) {");
-        sb.AppendLine("        $ok++");
-        sb.AppendLine("    } else {");
-        sb.AppendLine("        Write-Host \"Échec pour $($pkg.Name) (code $LASTEXITCODE)\" -ForegroundColor Yellow");
-        sb.AppendLine("        $ko++");
-        sb.AppendLine("    }");
-        sb.AppendLine("}");
-        sb.AppendLine();
-        sb.AppendLine("Write-Host \"Terminé : $ok réussie(s), $ko en échec.\" -ForegroundColor Green");
+        // --- SECTION 2 : APPLICATIONS WINGET ---
+        if (apps.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("# ============================================================================");
+            sb.AppendLine("# 2. INSTALLATION DES APPLICATIONS (WINGET)");
+            sb.AppendLine("# ============================================================================");
+            sb.AppendLine("function Test-WinGetReady {");
+            sb.AppendLine("    $winApps = Join-Path $env:LOCALAPPDATA 'Microsoft\\WindowsApps'");
+            sb.AppendLine("    if ((Test-Path $winApps) -and ($env:PATH -notlike \"*$winApps*\")) {");
+            sb.AppendLine("        $env:PATH = \"$winApps;$env:PATH\"");
+            sb.AppendLine("    }");
+            sb.AppendLine("    return [bool](Get-Command winget -ErrorAction SilentlyContinue)");
+            sb.AppendLine("}");
+            sb.AppendLine();
+            sb.AppendLine("function Install-WinGetIfMissing {");
+            sb.AppendLine("    if (Test-WinGetReady) { return $true }");
+            sb.AppendLine("    Write-Host 'WinGet est absent. Tentative d''installation automatique...' -ForegroundColor Yellow");
+            sb.AppendLine("    try {");
+            sb.AppendLine("        Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop");
+            sb.AppendLine("        if (Test-WinGetReady) { return $true }");
+            sb.AppendLine("    } catch {}");
+            sb.AppendLine("    $tmpDir = Join-Path $env:TEMP ('Nunute-WinGet-' + [guid]::NewGuid().ToString('N'))");
+            sb.AppendLine("    New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null");
+            sb.AppendLine("    try {");
+            sb.AppendLine("        $headers = @{ 'User-Agent' = 'Nunute-Deploy' }");
+            sb.AppendLine("        $vcLibs = Join-Path $tmpDir 'Microsoft.VCLibs.x64.14.00.Desktop.appx'");
+            sb.AppendLine("        Invoke-WebRequest -Uri 'https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx' -OutFile $vcLibs -UseBasicParsing");
+            sb.AppendLine("        $uiZip = Join-Path $tmpDir 'Microsoft.UI.Xaml.2.8.6.zip'");
+            sb.AppendLine("        $uiDir = Join-Path $tmpDir 'uixaml'");
+            sb.AppendLine("        Invoke-WebRequest -Uri 'https://www.nuget.org/api/v2/package/Microsoft.UI.Xaml/2.8.6' -OutFile $uiZip -UseBasicParsing");
+            sb.AppendLine("        Expand-Archive -Path $uiZip -DestinationPath $uiDir -Force");
+            sb.AppendLine("        $uiAppx = Get-ChildItem -Path $uiDir -Filter '*x64*.appx' -Recurse | Select-Object -First 1");
+            sb.AppendLine("        $bundleUrl = 'https://aka.ms/getwinget'");
+            sb.AppendLine("        try {");
+            sb.AppendLine("            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/microsoft/winget-cli/releases/latest' -Headers $headers");
+            sb.AppendLine("            $asset = $rel.assets | Where-Object { $_.name -like '*.msixbundle' } | Select-Object -First 1");
+            sb.AppendLine("            if ($asset -and $asset.browser_download_url) { $bundleUrl = $asset.browser_download_url }");
+            sb.AppendLine("        } catch {}");
+            sb.AppendLine("        $bundlePath = Join-Path $tmpDir 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'");
+            sb.AppendLine("        Invoke-WebRequest -Uri $bundleUrl -OutFile $bundlePath -Headers $headers -UseBasicParsing");
+            sb.AppendLine("        try { Add-AppxPackage -Path $vcLibs -ErrorAction SilentlyContinue } catch {}");
+            sb.AppendLine("        if ($uiAppx) { try { Add-AppxPackage -Path $uiAppx.FullName -ErrorAction SilentlyContinue } catch {} }");
+            sb.AppendLine("        Add-AppxPackage -Path $bundlePath -ForceApplicationShutdown -ErrorAction Stop");
+            sb.AppendLine("        Start-Sleep -Seconds 1");
+            sb.AppendLine("        if (Test-WinGetReady) { return $true }");
+            sb.AppendLine("    } catch {");
+            sb.AppendLine("        Write-Host \"Erreur lors de l'installation de WinGet : $($_.Exception.Message)\" -ForegroundColor Red");
+            sb.AppendLine("    } finally {");
+            sb.AppendLine("        Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue");
+            sb.AppendLine("    }");
+            sb.AppendLine("    return $false");
+            sb.AppendLine("}");
+            sb.AppendLine();
+            sb.AppendLine("if (-not $SkipApps) {");
+            sb.AppendLine("    if (-not (Install-WinGetIfMissing)) {");
+            sb.AppendLine("        Write-Warning 'WinGet indisponible : installation des applications ignorée.'");
+            sb.AppendLine("    } else {");
+            sb.AppendLine("        $packages = @(");
+            foreach (AppEntry app in apps)
+            {
+                sb.AppendLine($"            @{{ Name = '{EscapePs(app.Name)}'; Id = '{EscapePs(app.WingetId)}'; Scope = '{EscapePs(app.Scope)}'; Override = '{EscapePs(app.OverrideArgs)}' }}");
+            }
+            sb.AppendLine("        )");
+            sb.AppendLine();
+            sb.AppendLine("        $ok = 0; $ko = 0");
+            sb.AppendLine("        foreach ($pkg in $packages) {");
+            sb.AppendLine("            Write-Host \"=== Installation de $($pkg.Name) ($($pkg.Id)) ===\" -ForegroundColor Cyan");
+            sb.AppendLine("            $wingetArgs = @('install', '--id', $pkg.Id, '-e', '--accept-package-agreements', '--accept-source-agreements')");
+            sb.AppendLine("            if (-not $Interactive) { $wingetArgs += '--silent' }");
+            sb.AppendLine("            if (-not [string]::IsNullOrWhiteSpace($pkg.Scope)) { $wingetArgs += @('--scope', $pkg.Scope) }");
+            sb.AppendLine("            if (-not [string]::IsNullOrWhiteSpace($pkg.Override)) { $wingetArgs += @('--override', $pkg.Override) }");
+            sb.AppendLine("            & winget @wingetArgs");
+            sb.AppendLine("            if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189 -or $LASTEXITCODE -eq -1978335135) {");
+            sb.AppendLine("                $ok++");
+            sb.AppendLine("            } else {");
+            sb.AppendLine("                Write-Host \"Échec pour $($pkg.Name) (code $LASTEXITCODE)\" -ForegroundColor Yellow");
+            sb.AppendLine("                $ko++");
+            sb.AppendLine("            }");
+            sb.AppendLine("        }");
+            sb.AppendLine("        Write-Host \"Applications : $ok réussie(s), $ko en échec.\" -ForegroundColor Green");
+            sb.AppendLine("    }");
+            sb.AppendLine("}");
+        }
 
+        // --- SECTION 3 : RACCOURCIS BUREAU ---
+        if (shortcuts.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("# ============================================================================");
+            sb.AppendLine("# 3. CRÉATION DES RACCOURCIS WEB SUR LE BUREAU");
+            sb.AppendLine("# ============================================================================");
+            sb.AppendLine("function Save-ShortcutIconFile([string]$Url, [string]$CustomIconUrl, [string]$OutIcoPath) {");
+            sb.AppendLine("    try {");
+            sb.AppendLine("        $targetUrl = $CustomIconUrl");
+            sb.AppendLine("        if ([string]::IsNullOrWhiteSpace($targetUrl) -or -not ($targetUrl -match '^https?://')) {");
+            sb.AppendLine("            $uri = [Uri]$Url");
+            sb.AppendLine("            $targetUrl = \"https://www.google.com/s2/favicons?domain=$([Uri]::EscapeDataString($uri.Host))&sz=64\"");
+            sb.AppendLine("        }");
+            sb.AppendLine("        $resp = Invoke-WebRequest -Uri $targetUrl -UseBasicParsing -TimeoutSec 10");
+            sb.AppendLine("        [byte[]]$bytes = $resp.Content");
+            sb.AppendLine("        if ($null -eq $bytes -or $bytes.Length -lt 16) { return $false }");
+            sb.AppendLine("        if ($bytes[0] -eq 0 -and $bytes[1] -eq 0 -and $bytes[2] -eq 1 -and $bytes[3] -eq 0) {");
+            sb.AppendLine("            [System.IO.File]::WriteAllBytes($OutIcoPath, $bytes)");
+            sb.AppendLine("            return $true");
+            sb.AppendLine("        }");
+            sb.AppendLine("        $ms = New-Object System.IO.MemoryStream");
+            sb.AppendLine("        $bw = New-Object System.IO.BinaryWriter($ms)");
+            sb.AppendLine("        $bw.Write([uint16]0); $bw.Write([uint16]1); $bw.Write([uint16]1)");
+            sb.AppendLine("        $bw.Write([byte]64); $bw.Write([byte]64); $bw.Write([byte]0); $bw.Write([byte]0)");
+            sb.AppendLine("        $bw.Write([uint16]1); $bw.Write([uint16]32)");
+            sb.AppendLine("        $bw.Write([uint32]$bytes.Length); $bw.Write([uint32]22)");
+            sb.AppendLine("        $bw.Write($bytes); $bw.Flush()");
+            sb.AppendLine("        [System.IO.File]::WriteAllBytes($OutIcoPath, $ms.ToArray())");
+            sb.AppendLine("        $bw.Dispose(); $ms.Dispose()");
+            sb.AppendLine("        return $true");
+            sb.AppendLine("    } catch { return $false }");
+            sb.AppendLine("}");
+            sb.AppendLine();
+            sb.AppendLine("if (-not $SkipShortcuts) {");
+            sb.AppendLine("    $desktopDir = [Environment]::GetFolderPath('DesktopDirectory')");
+            sb.AppendLine("    $iconCacheDir = Join-Path $env:LOCALAPPDATA 'Nunute\\shortcut-icons'");
+            sb.AppendLine("    New-Item -ItemType Directory -Path $iconCacheDir -Force | Out-Null");
+            sb.AppendLine();
+            sb.AppendLine("    $shortcuts = @(");
+            foreach (WebShortcut sc in shortcuts)
+            {
+                string normUrl = ShortcutService.NormalizeUrl(sc.Url);
+                string customIcon = (sc.IconPath ?? string.Empty).Trim();
+                sb.AppendLine($"        @{{ Name = '{EscapePs(sc.Name)}'; Url = '{EscapePs(normUrl)}'; IconUrl = '{EscapePs(customIcon)}' }}");
+            }
+            sb.AppendLine("    )");
+            sb.AppendLine();
+            sb.AppendLine("    $invalidChars = [System.IO.Path]::GetInvalidFileNameChars()");
+            sb.AppendLine("    foreach ($sc in $shortcuts) {");
+            sb.AppendLine("        $safeName = $sc.Name.Trim()");
+            sb.AppendLine("        foreach ($c in $invalidChars) { $safeName = $safeName.Replace($c, '-') }");
+            sb.AppendLine("        $safeName = $safeName.Trim().TrimEnd('.')");
+            sb.AppendLine("        if ([string]::IsNullOrWhiteSpace($safeName)) { $safeName = 'Raccourci' }");
+            sb.AppendLine("        $icoPath = Join-Path $iconCacheDir ($safeName + '.ico')");
+            sb.AppendLine("        $hasIcon = Save-ShortcutIconFile -Url $sc.Url -CustomIconUrl $sc.IconUrl -OutIcoPath $icoPath");
+            sb.AppendLine("        $urlFile = Join-Path $desktopDir ($safeName + '.url')");
+            sb.AppendLine("        $lines = @('[InternetShortcut]', \"URL=$($sc.Url)\")");
+            sb.AppendLine("        if ($hasIcon -and (Test-Path $icoPath)) {");
+            sb.AppendLine("            $lines += 'IconIndex=0'");
+            sb.AppendLine("            $lines += \"IconFile=$icoPath\"");
+            sb.AppendLine("        }");
+            sb.AppendLine("        [System.IO.File]::WriteAllLines($urlFile, $lines, [System.Text.Encoding]::Unicode)");
+            sb.AppendLine("        Write-Host \"Raccourci créé : $safeName.url\" -ForegroundColor Green");
+            sb.AppendLine("    }");
+            sb.AppendLine("}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("Write-Host 'Déploiement Nunute terminé.' -ForegroundColor Cyan");
         return sb.ToString();
     }
 
@@ -1995,6 +2829,7 @@ public partial class MainWindow : Window
                 UpdateThemeButtonVisual();
                 RefreshLocalizedSizeTexts();
                 UpdateFilterCounts();
+				RefreshDebloatLocalization();
                 UpdateActionButtons();
             };
 
@@ -2003,6 +2838,349 @@ public partial class MainWindow : Window
 
         LangBtn.ContextMenu = menu;
         menu.PlacementTarget = LangBtn;
+        menu.IsOpen = true;
+    }
+	
+	private void PopulateDiskDriveCombo(string? selectPath = null)
+    {
+        if (DiskDriveCombo is null)
+            return;
+
+        bool isFr = App.Language.CurrentLanguage.Equals("fr", StringComparison.OrdinalIgnoreCase);
+        List<DiskDriveOption> targets = _diskAnalyzer.GetAvailableTargets(isFr);
+
+        if (!string.IsNullOrWhiteSpace(selectPath) &&
+            !targets.Any(t => string.Equals(t.RootPath, selectPath, StringComparison.OrdinalIgnoreCase)))
+        {
+            targets.Insert(0, new DiskDriveOption
+            {
+                RootPath = selectPath,
+                DisplayName = selectPath,
+                IsCustomFolder = true
+            });
+        }
+
+        DiskDriveCombo.ItemsSource = targets;
+        if (targets.Count > 0)
+        {
+            int idx = string.IsNullOrWhiteSpace(selectPath)
+                ? 0
+                : targets.FindIndex(t => string.Equals(t.RootPath, selectPath, StringComparison.OrdinalIgnoreCase));
+            DiskDriveCombo.SelectedIndex = Math.Max(0, idx);
+        }
+    }
+
+    private async void OnBrowseDiskFolderClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = Res("disk_browse_btn")
+        };
+
+        if (dialog.ShowDialog(this) != true || string.IsNullOrWhiteSpace(dialog.FolderName))
+            return;
+
+        PopulateDiskDriveCombo(dialog.FolderName);
+        await StartDiskScanAsync();
+    }
+
+    private async void OnAnalyzeDiskClick(object sender, RoutedEventArgs e) =>
+        await StartDiskScanAsync();
+
+    private void OnCancelDiskScanClick(object sender, RoutedEventArgs e) =>
+        _diskScanCts?.Cancel();
+
+    private async Task StartDiskScanAsync()
+    {
+        if (_diskScanCts is not null)
+            return;
+
+        if (DiskDriveCombo.SelectedItem is not DiskDriveOption target || string.IsNullOrWhiteSpace(target.RootPath))
+            return;
+
+        _diskScanCts = new CancellationTokenSource();
+        CancellationToken ct = _diskScanCts.Token;
+
+        AnalyzeDiskBtn.IsEnabled = false;
+        BrowseDiskFolderBtn.IsEnabled = false;
+        DiskDriveCombo.IsEnabled = false;
+        CancelDiskScanBtn.Visibility = Visibility.Visible;
+        ActionProgress.IsIndeterminate = true;
+        ActionProgress.Visibility = Visibility.Visible;
+        StartRefreshIconSpin();
+
+        bool isFr = App.Language.CurrentLanguage.Equals("fr", StringComparison.OrdinalIgnoreCase);
+        var progress = new Progress<DiskScanProgress>(p =>
+        {
+            StatusText.Text = string.Format(
+                Res("disk_scanning_status"),
+                p.FilesScanned.ToString("N0"),
+                p.FoldersScanned.ToString("N0"),
+                SystemInventoryService.FormatBytes(p.BytesScanned));
+        });
+
+        try
+        {
+            DiskScanResult result = await _diskAnalyzer.ScanAsync(target.RootPath, isFr, progress, ct);
+            _lastDiskScan = result;
+
+            DiskScannedStatText.Text = $"{SystemInventoryService.FormatBytes(result.ScannedBytes)} ({result.TotalFiles:N0} fichiers)";
+            if (result.VolumeTotalBytes > 0)
+            {
+                long used = Math.Max(0, result.VolumeTotalBytes - result.VolumeFreeBytes);
+                double usedPct = used * 100.0 / result.VolumeTotalBytes;
+                double freePct = result.VolumeFreeBytes * 100.0 / result.VolumeTotalBytes;
+
+                DiskTotalStatText.Text = SystemInventoryService.FormatBytes(result.VolumeTotalBytes);
+                DiskUsedStatText.Text = $"{SystemInventoryService.FormatBytes(used)} ({usedPct:0.0} %)";
+                DiskFreeStatText.Text = $"{SystemInventoryService.FormatBytes(result.VolumeFreeBytes)} ({freePct:0.0} %)";
+            }
+            else
+            {
+                DiskTotalStatText.Text = "—";
+                DiskUsedStatText.Text = "—";
+                DiskFreeStatText.Text = "—";
+            }
+
+            ApplyDiskFilterAndBind();
+            SetTreemapRoot(result.RootNode);
+
+            StatusText.Text = string.Format(
+                Res("disk_done_status"),
+                result.Elapsed.TotalSeconds,
+                result.TotalFiles.ToString("N0"),
+                result.TotalFolders.ToString("N0"),
+                SystemInventoryService.FormatBytes(result.ScannedBytes));
+            UpdateActionButtons();
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = Res("status_cancelled");
+        }
+        finally
+        {
+            _diskScanCts.Dispose();
+            _diskScanCts = null;
+
+            AnalyzeDiskBtn.IsEnabled = true;
+            BrowseDiskFolderBtn.IsEnabled = true;
+            DiskDriveCombo.IsEnabled = true;
+            CancelDiskScanBtn.Visibility = Visibility.Collapsed;
+            ActionProgress.IsIndeterminate = false;
+            ActionProgress.Visibility = Visibility.Collapsed;
+            StopRefreshIconSpin();
+        }
+    }
+
+    private void ApplyDiskFilterAndBind()
+    {
+        if (_lastDiskScan is null)
+            return;
+
+        string query = DiskFilterBox?.Text.Trim() ?? string.Empty;
+        if (ClearDiskFilterBtn is not null)
+            ClearDiskFilterBtn.Visibility = string.IsNullOrEmpty(DiskFilterBox?.Text) ? Visibility.Collapsed : Visibility.Visible;
+
+        if (string.IsNullOrEmpty(query))
+        {
+            DiskTreeView.ItemsSource = new[] { _lastDiskScan.RootNode };
+            DiskExtensionsList.ItemsSource = _lastDiskScan.Extensions;
+            return;
+        }
+
+        DiskNode? filteredRoot = FilterDiskNodeRecursive(_lastDiskScan.RootNode, query);
+        DiskTreeView.ItemsSource = filteredRoot is not null ? new[] { filteredRoot } : Array.Empty<DiskNode>();
+        DiskExtensionsList.ItemsSource = _lastDiskScan.Extensions
+            .Where(ext => ext.DisplayExtension.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private static DiskNode? FilterDiskNodeRecursive(DiskNode source, string query)
+    {
+        bool selfMatches = source.Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+        var matchingChildren = new List<DiskNode>();
+
+        foreach (DiskNode child in source.Children)
+        {
+            DiskNode? filteredChild = FilterDiskNodeRecursive(child, query);
+            if (filteredChild is not null)
+                matchingChildren.Add(filteredChild);
+        }
+
+        if (!selfMatches && matchingChildren.Count == 0)
+            return null;
+
+        var clone = new DiskNode
+        {
+            Name = source.Name,
+            FullPath = source.FullPath,
+            Extension = source.Extension,
+            IsDirectory = source.IsDirectory,
+            IsAggregatedFilesNode = source.IsAggregatedFilesNode,
+            Size = source.Size,
+            FileCount = source.FileCount,
+            FolderCount = source.FolderCount,
+            LastModified = source.LastModified,
+            PercentOfParent = source.PercentOfParent,
+            AccentColor = source.AccentColor,
+            Parent = source.Parent,
+            IsExpanded = true
+        };
+
+        foreach (DiskNode mc in matchingChildren)
+            clone.Children.Add(mc);
+
+        return clone;
+    }
+
+    private void OnDiskFilterChanged(object sender, TextChangedEventArgs e) =>
+        ApplyDiskFilterAndBind();
+
+    private void OnClearDiskFilterClick(object sender, RoutedEventArgs e)
+    {
+        DiskFilterBox.Clear();
+        DiskFilterBox.Focus();
+    }
+
+    private void SetTreemapRoot(DiskNode? node)
+    {
+        _currentTreemapRoot = node;
+        DiskTreemap.RootNode = node;
+        TreemapBreadcrumbText.Text = node?.FullPath ?? string.Empty;
+        TreemapUpBtn.IsEnabled = node?.Parent is not null;
+    }
+
+    private void OnTreemapUpClick(object sender, RoutedEventArgs e)
+    {
+        if (_currentTreemapRoot?.Parent is not null)
+            SetTreemapRoot(_currentTreemapRoot.Parent);
+    }
+
+    private void OnDiskExtensionSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DiskExtensionsList.SelectedItem is ExtensionStat extStat)
+        {
+            DiskTreemap.HighlightedExtension = extStat.Extension;
+            ResetExtHighlightBtn.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DiskTreemap.HighlightedExtension = null;
+            ResetExtHighlightBtn.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void OnResetExtHighlightClick(object sender, RoutedEventArgs e)
+    {
+        DiskExtensionsList.SelectedItem = null;
+        DiskTreemap.HighlightedExtension = null;
+        ResetExtHighlightBtn.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnDiskTreeSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (e.NewValue is DiskNode node)
+        {
+            DiskTreemap.SelectedNode = node;
+            if (node.IsDirectory && node.Children.Count > 0)
+                SetTreemapRoot(node);
+        }
+    }
+
+    private void OnTreemapNodeClicked(object? sender, DiskNode node)
+    {
+        ExpandAncestorsAndSelect(node);
+    }
+
+    private void OnTreemapNodeDoubleClicked(object? sender, DiskNode node)
+    {
+        if (node.IsDirectory && node.Children.Count > 0)
+            SetTreemapRoot(node);
+        else if (node.Parent is not null && node.Parent.IsDirectory)
+            SetTreemapRoot(node.Parent);
+    }
+
+    private void ExpandAncestorsAndSelect(DiskNode node)
+    {
+        DiskNode? cursor = node.Parent;
+        while (cursor is not null)
+        {
+            cursor.IsExpanded = true;
+            cursor = cursor.Parent;
+        }
+        node.IsSelected = true;
+    }
+
+    private void OnDiskNodeRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: DiskNode node })
+        {
+            e.Handled = true;
+            node.IsSelected = true;
+            ShowDiskNodeContextMenu(node, sender as UIElement);
+        }
+    }
+
+    private void OnTreemapNodeContextRequested(object? sender, DiskNode node) =>
+        ShowDiskNodeContextMenu(node, DiskTreemap);
+
+    private void ShowDiskNodeContextMenu(DiskNode node, UIElement? target)
+    {
+        var menu = new ContextMenu();
+
+        var openExplorerItem = new MenuItem { Header = Res("disk_ctx_open_explorer") };
+        openExplorerItem.Click += (_, _) =>
+        {
+            try
+            {
+                string args = node.IsDirectory
+                    ? $"\"{node.FullPath}\""
+                    : $"/select,\"{node.FullPath}\"";
+                Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
+            }
+            catch
+            {
+                // Ignoré
+            }
+        };
+        menu.Items.Add(openExplorerItem);
+
+        var copyPathItem = new MenuItem { Header = Res("disk_ctx_copy_path") };
+        copyPathItem.Click += (_, _) => Clipboard.SetText(node.FullPath);
+        menu.Items.Add(copyPathItem);
+
+        if (node.IsDirectory && node.Children.Count > 0)
+        {
+            var zoomItem = new MenuItem { Header = Res("disk_ctx_zoom_treemap") };
+            zoomItem.Click += (_, _) => SetTreemapRoot(node);
+            menu.Items.Add(zoomItem);
+        }
+
+        if (!node.IsAggregatedFilesNode && node.Parent is not null)
+        {
+            menu.Items.Add(new Separator());
+            var deleteItem = new MenuItem { Header = Res("disk_ctx_recycle") };
+            deleteItem.Click += async (_, _) =>
+            {
+                string msg = string.Format(Res("disk_recycle_confirm"), node.FullPath, node.SizeFormatted);
+                if (MessageBox.Show(this, msg, Res("disk_menu_btn"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                    return;
+
+                bool ok = await Task.Run(() => DiskAnalyzerService.MoveToRecycleBin(node.FullPath));
+                if (ok)
+                {
+                    StatusText.Text = string.Format(Res("disk_recycle_done"), node.Name);
+                    await StartDiskScanAsync();
+                }
+                else
+                {
+                    MessageBox.Show(this, Res("disk_recycle_failed"), Res("disk_menu_btn"), MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            };
+            menu.Items.Add(deleteItem);
+        }
+
+        menu.PlacementTarget = target;
         menu.IsOpen = true;
     }
 }

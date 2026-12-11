@@ -50,3 +50,5 @@ E:\Nunute\obj\Debug\net8.0-windows\refint\Nunute.dll
 E:\Nunute\obj\Debug\net8.0-windows\Nunute.pdb
 E:\Nunute\obj\Debug\net8.0-windows\Nunute.genruntimeconfig.cache
 E:\Nunute\obj\Debug\net8.0-windows\ref\Nunute.dll
+E:\Nunute\obj\Debug\net8.0-windows\SystemInfoWindow.baml
+E:\Nunute\obj\Debug\net8.0-windows\SystemInfoWindow.g.cs
