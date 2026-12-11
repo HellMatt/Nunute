@@ -7,10 +7,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Microsoft.Win32;
 using Nunute.Models;
 using Nunute.Services;
-using System.Windows.Media.Animation;
 
 namespace Nunute;
 
@@ -22,40 +22,6 @@ public partial class MainWindow : Window
         Installed,
         Updates,
         NotInstalled
-    }
-	
-	private int _scanSpinCount;
-
-    private void StartRefreshIconSpin()
-    {
-        if (RefreshIconRotate is null)
-            return;
-
-        if (++_scanSpinCount > 1)
-            return;
-
-        var spin = new DoubleAnimation
-        {
-            From = 0,
-            To = 360,
-            Duration = TimeSpan.FromSeconds(1),
-            RepeatBehavior = RepeatBehavior.Forever
-        };
-
-        RefreshIconRotate.BeginAnimation(RotateTransform.AngleProperty, spin);
-    }
-
-    private void StopRefreshIconSpin()
-    {
-        if (RefreshIconRotate is null)
-            return;
-
-        _scanSpinCount = Math.Max(0, _scanSpinCount - 1);
-        if (_scanSpinCount > 0)
-            return;
-
-        RefreshIconRotate.BeginAnimation(RotateTransform.AngleProperty, null);
-        RefreshIconRotate.Angle = 0;
     }
 
     private sealed record RuntimePackageItem(string Name, string WingetId, string Scope = "machine");
@@ -110,14 +76,20 @@ public partial class MainWindow : Window
     private readonly WingetService _winget = new();
     private readonly IconService _icons = new();
     private readonly AppSizeService _sizes = new();
+    private readonly ShortcutService _shortcutsService = new();
 
     private List<AppEntry> _allApps = new();
+    private List<WebShortcut> _allShortcuts = new();
+    private List<WebShortcut> _filteredShortcuts = new();
     private List<CategoryGroup> _currentGroups = new();
     private StatusFilter _statusFilter = StatusFilter.All;
     private CancellationTokenSource? _batchCts;
     private bool _wingetAvailable = true;
     private bool _isBusy;
     private bool _isTwoColumnLayout;
+    private int _scanSpinCount;
+
+    private bool IsShortcutsTabActive => NavShortcutsBtn?.IsChecked == true;
 
     public MainWindow()
     {
@@ -140,14 +112,17 @@ public partial class MainWindow : Window
         };
 
         BindAppsFromConfig();
+        BindShortcutsFromService();
         RefreshPresetsCombo();
         RebuildGroups();
+        RebuildShortcutsList();
         UpdateFilterCounts();
         StatusText.Text = Res("status_ready");
 
         Loaded += async (_, _) =>
         {
             _ = CheckAppUpdateBadgeAsync();
+            _ = LoadShortcutIconsAsync();
             await VerifyWingetAsync();
 
             if (!_wingetAvailable)
@@ -170,6 +145,189 @@ public partial class MainWindow : Window
     }
 
     private string Res(string key) => TryFindResource(key) as string ?? key;
+
+    private void OnNavTabChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized || ApplicationsView is null || ShortcutsView is null)
+            return;
+
+        bool showShortcuts = NavShortcutsBtn.IsChecked == true;
+        ApplicationsView.Visibility = showShortcuts ? Visibility.Collapsed : Visibility.Visible;
+        ShortcutsView.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
+
+        AppsBottomActions.Visibility = showShortcuts ? Visibility.Collapsed : Visibility.Visible;
+        ShortcutsBottomActions.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
+
+        if (showShortcuts)
+        {
+            _shortcutsService.RefreshDesktopStates();
+            RebuildShortcutsList();
+        }
+
+        UpdateActionButtons();
+    }
+
+    private void BindShortcutsFromService()
+    {
+        foreach (WebShortcut old in _allShortcuts)
+            old.PropertyChanged -= OnShortcutPropertyChanged;
+
+        _shortcutsService.Load();
+        _shortcutsService.RefreshDesktopStates();
+        _allShortcuts = _shortcutsService.Shortcuts.ToList();
+
+        foreach (WebShortcut sc in _allShortcuts)
+            sc.PropertyChanged += OnShortcutPropertyChanged;
+    }
+
+    private void OnShortcutPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(WebShortcut.IsChecked))
+            UpdateActionButtons();
+    }
+
+    private async Task LoadShortcutIconsAsync()
+    {
+        using var semaphore = new SemaphoreSlim(3);
+        var tasks = _allShortcuts
+            .Where(s => s.Icon is null)
+            .Select(async sc =>
+            {
+                await semaphore.WaitAsync();
+                try
+                {
+                    ImageSource icon = await _shortcutsService.GetPreviewIconAsync(sc) ?? CreateFallbackGlobeIcon();
+                    if (icon.CanFreeze && !icon.IsFrozen)
+                        icon.Freeze();
+
+                    await Dispatcher.InvokeAsync(() => sc.Icon = icon);
+                }
+                catch
+                {
+                    ImageSource fallback = CreateFallbackGlobeIcon();
+                    await Dispatcher.InvokeAsync(() => sc.Icon = fallback);
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            });
+
+        await Task.WhenAll(tasks);
+    }
+
+    private static ImageSource CreateFallbackGlobeIcon()
+    {
+        var group = new DrawingGroup();
+        var circle = new GeometryDrawing(
+            new SolidColorBrush(Color.FromRgb(2, 132, 199)),
+            new Pen(new SolidColorBrush(Color.FromRgb(3, 105, 161)), 1),
+            new EllipseGeometry(new Point(8, 8), 6.5, 6.5));
+
+        var meridian = new GeometryDrawing(
+            null,
+            new Pen(new SolidColorBrush(Color.FromRgb(224, 242, 254)), 1.1),
+            Geometry.Parse("M 8,1.5 C 5,4.5 5,11.5 8,14.5 M 8,1.5 C 11,4.5 11,11.5 8,14.5 M 1.8,8 L 14.2,8"));
+
+        group.Children.Add(circle);
+        group.Children.Add(meridian);
+
+        var img = new DrawingImage(group);
+        img.Freeze();
+        return img;
+    }
+
+    private void RebuildShortcutsList()
+    {
+        if (LeftShortcutsList is null || RightShortcutsList is null)
+            return;
+
+        string query = ShortcutFilterBox?.Text.Trim() ?? string.Empty;
+        IEnumerable<WebShortcut> items = _allShortcuts;
+
+        if (!string.IsNullOrEmpty(query))
+        {
+            items = items.Where(s =>
+                s.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                s.Url.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+
+        _filteredShortcuts = items
+            .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (ShortcutsEmptyHint is not null)
+            ShortcutsEmptyHint.Visibility = _allShortcuts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (ClearShortcutFilterBtn is not null)
+            ClearShortcutFilterBtn.Visibility = string.IsNullOrEmpty(ShortcutFilterBox?.Text) ? Visibility.Collapsed : Visibility.Visible;
+
+        double width = ActualWidth > 0 ? ActualWidth : Width;
+        bool useTwoColumns = width >= TwoColumnMinWidth && _filteredShortcuts.Count > 1;
+
+        if (!useTwoColumns)
+        {
+            ShortcutColumnsGapDef.Width = new GridLength(0);
+            ShortcutRightColumnDef.Width = new GridLength(0);
+            LeftShortcutsList.ItemsSource = _filteredShortcuts;
+            RightShortcutsList.ItemsSource = null;
+            return;
+        }
+
+        ShortcutColumnsGapDef.Width = new GridLength(10);
+        ShortcutRightColumnDef.Width = new GridLength(1, GridUnitType.Star);
+
+        int half = (_filteredShortcuts.Count + 1) / 2;
+        LeftShortcutsList.ItemsSource = _filteredShortcuts.Take(half).ToList();
+        RightShortcutsList.ItemsSource = _filteredShortcuts.Skip(half).ToList();
+    }
+
+    private void OnShortcutFilterChanged(object sender, TextChangedEventArgs e) => RebuildShortcutsList();
+
+    private void OnClearShortcutFilterClick(object sender, RoutedEventArgs e)
+    {
+        ShortcutFilterBox.Clear();
+        ShortcutFilterBox.Focus();
+    }
+
+    private void OnSelectAllShortcutsClick(object sender, RoutedEventArgs e)
+    {
+        foreach (WebShortcut sc in _filteredShortcuts)
+            sc.IsChecked = true;
+    }
+
+    private void OnDeselectAllShortcutsClick(object sender, RoutedEventArgs e)
+    {
+        foreach (WebShortcut sc in _allShortcuts)
+            sc.IsChecked = false;
+    }
+
+    private async void OnAddShortcutsToDesktopClick(object sender, RoutedEventArgs e)
+    {
+        List<WebShortcut> targets = _allShortcuts.Where(s => s.IsChecked).ToList();
+        if (targets.Count == 0 || _isBusy)
+            return;
+
+        _isBusy = true;
+        UpdateActionButtons();
+        StartRefreshIconSpin();
+
+        try
+        {
+            int created = await _shortcutsService.CreateDesktopShortcutsAsync(targets);
+            foreach (WebShortcut sc in targets)
+                sc.IsChecked = false;
+
+            string doneFmt = Res("shortcuts_added_status");
+            StatusText.Text = string.Format(doneFmt, created);
+        }
+        finally
+        {
+            StopRefreshIconSpin();
+            _isBusy = false;
+            UpdateActionButtons();
+        }
+    }
 
     private static bool IsRunningAsAdministrator()
     {
@@ -276,6 +434,82 @@ public partial class MainWindow : Window
     {
         foreach (CategoryGroup group in _currentGroups)
             group.IsExpanded = true;
+    }
+
+    private void StartRefreshIconSpin()
+    {
+        if (RefreshIconRotate is null)
+            return;
+
+        if (++_scanSpinCount > 1)
+            return;
+
+        var spin = new DoubleAnimation
+        {
+            From = 0,
+            To = 360,
+            Duration = TimeSpan.FromSeconds(1),
+            RepeatBehavior = RepeatBehavior.Forever
+        };
+
+        RefreshIconRotate.BeginAnimation(RotateTransform.AngleProperty, spin);
+    }
+
+    private void StopRefreshIconSpin()
+    {
+        if (RefreshIconRotate is null)
+            return;
+
+        _scanSpinCount = Math.Max(0, _scanSpinCount - 1);
+        if (_scanSpinCount > 0)
+            return;
+
+        RefreshIconRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        RefreshIconRotate.Angle = 0;
+    }
+
+    private async void OnRefreshClick(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy)
+            return;
+
+        if (IsShortcutsTabActive)
+        {
+            StartRefreshIconSpin();
+            try
+            {
+                BindShortcutsFromService();
+                RebuildShortcutsList();
+                await LoadShortcutIconsAsync();
+                UpdateActionButtons();
+                StatusText.Text = Res("status_ready");
+            }
+            finally
+            {
+                StopRefreshIconSpin();
+            }
+            return;
+        }
+
+        _isBusy = true;
+        UpdateActionButtons();
+
+        try
+        {
+            if (!_wingetAvailable)
+                await VerifyWingetAsync();
+
+            if (_wingetAvailable)
+            {
+                await ScanAppsAsync();
+                _ = LoadSizesAsync();
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+            UpdateActionButtons();
+        }
     }
 
     private async Task VerifyWingetAsync()
@@ -742,6 +976,8 @@ public partial class MainWindow : Window
         bool shouldUseTwoColumns = width >= TwoColumnMinWidth && _currentGroups.Count > 1;
         if (shouldUseTwoColumns != _isTwoColumnLayout)
             UpdateCategoryColumnsLayout();
+
+        RebuildShortcutsList();
     }
 
     private void UpdateResetButtonState()
@@ -760,8 +996,22 @@ public partial class MainWindow : Window
     {
         if (DownloadBtn is null || UninstallBtn is null || SelectionCountText is null)
             return;
-		if (RefreshBtn is not null)
+
+        if (RefreshBtn is not null)
             RefreshBtn.IsEnabled = !_isBusy;
+
+        if (IsShortcutsTabActive)
+        {
+            int selectedShortcuts = _allShortcuts.Count(s => s.IsChecked);
+            SelectionCountText.Text = string.Format(
+                Res("shortcuts_selection_count"),
+                selectedShortcuts,
+                _allShortcuts.Count);
+
+            if (AddShortcutsBtn is not null)
+                AddShortcutsBtn.IsEnabled = !_isBusy && selectedShortcuts > 0;
+            return;
+        }
 
         List<AppEntry> checkedApps = _allApps.Where(a => a.IsChecked).ToList();
         long totalBytes = checkedApps.Where(a => a.SizeBytes is > 0).Sum(a => a.SizeBytes!.Value);
@@ -784,32 +1034,6 @@ public partial class MainWindow : Window
         DownloadBtn.IsEnabled = !_isBusy && _wingetAvailable && checkedApps.Count > 0;
         UninstallBtn.IsEnabled = !_isBusy && _wingetAvailable &&
             checkedApps.Any(a => a.Status is WingetStatus.UpToDate or WingetStatus.UpdateAvailable);
-    }
-	
-	private async void OnRefreshClick(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy)
-            return;
-
-        _isBusy = true;
-        UpdateActionButtons();
-
-        try
-        {
-            if (!_wingetAvailable)
-                await VerifyWingetAsync();
-
-            if (_wingetAvailable)
-            {
-                await ScanAppsAsync();
-                _ = LoadSizesAsync();
-            }
-        }
-        finally
-        {
-            _isBusy = false;
-            UpdateActionButtons();
-        }
     }
 
     private void OnToggleThemeClick(object sender, RoutedEventArgs e)
@@ -1101,26 +1325,33 @@ public partial class MainWindow : Window
         RebuildGroups();
     }
 
-    private async void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
         {
-            FilterBox.Focus();
-            FilterBox.SelectAll();
+            if (IsShortcutsTabActive)
+            {
+                ShortcutFilterBox.Focus();
+                ShortcutFilterBox.SelectAll();
+            }
+            else
+            {
+                FilterBox.Focus();
+                FilterBox.SelectAll();
+            }
             e.Handled = true;
         }
-        else if (e.Key == Key.F5 && !_isBusy && _wingetAvailable)
+        else if (e.Key == Key.F5 && !_isBusy)
         {
             e.Handled = true;
-            await ScanAppsAsync();
-            _ = LoadSizesAsync();
+            OnRefreshClick(sender, new RoutedEventArgs());
         }
-        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Enter && DownloadBtn.IsEnabled)
+        else if (!IsShortcutsTabActive && Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Enter && DownloadBtn.IsEnabled)
         {
             e.Handled = true;
             OnDownloadClick(sender, new RoutedEventArgs());
         }
-        else if (e.Key == Key.Escape && !_isBusy && ResetFiltersBtn.IsEnabled)
+        else if (!IsShortcutsTabActive && e.Key == Key.Escape && !_isBusy && ResetFiltersBtn.IsEnabled)
         {
             OnResetFiltersClick(sender, e);
             e.Handled = true;
@@ -1492,18 +1723,21 @@ public partial class MainWindow : Window
 
     private async void OnSettingsClick(object sender, RoutedEventArgs e)
     {
-        var settings = new SettingsWindow { Owner = this };
+        var settings = new SettingsWindow(openShortcutsTab: IsShortcutsTabActive) { Owner = this };
         settings.ShowDialog();
 
         BindAppsFromConfig();
+        BindShortcutsFromService();
         RefreshPresetsCombo();
         RebuildGroups();
+        RebuildShortcutsList();
         UpdateFilterCounts();
 
         if (_wingetAvailable)
             await ScanAppsAsync();
 
         await LoadIconsAsync();
+        await LoadShortcutIconsAsync();
         _ = LoadSizesAsync();
     }
 
@@ -1524,7 +1758,6 @@ public partial class MainWindow : Window
             UpdateBadgeBtn.ToolTip = string.Format(tipFmt, info.LatestVersion);
             UpdateBadgeBtn.Visibility = Visibility.Visible;
 
-            // Ne pas bloquer l'exécution en mode CLI silencieux (--silent)
             if (App.Cli?.Silent == true)
                 return;
 
@@ -1606,11 +1839,63 @@ public partial class MainWindow : Window
         sb.AppendLine("#Requires -Version 5.1");
         sb.AppendLine($"# Script de déploiement WinGet généré par Nunute le {DateTime.Now:yyyy-MM-dd HH:mm}");
         sb.AppendLine($"# Nombre d'applications : {apps.Count}");
+        sb.AppendLine("param(");
+        sb.AppendLine("    [switch]$Interactive");
+        sb.AppendLine(")");
         sb.AppendLine();
         sb.AppendLine("$ErrorActionPreference = 'Continue'");
+        sb.AppendLine("$ProgressPreference = 'SilentlyContinue'");
         sb.AppendLine();
-        sb.AppendLine("if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {");
-        sb.AppendLine("    Write-Host 'WinGet est introuvable sur ce poste.' -ForegroundColor Red");
+        sb.AppendLine("function Test-WinGetReady {");
+        sb.AppendLine("    $winApps = Join-Path $env:LOCALAPPDATA 'Microsoft\\WindowsApps'");
+        sb.AppendLine("    if ((Test-Path $winApps) -and ($env:PATH -notlike \"*$winApps*\")) {");
+        sb.AppendLine("        $env:PATH = \"$winApps;$env:PATH\"");
+        sb.AppendLine("    }");
+        sb.AppendLine("    return [bool](Get-Command winget -ErrorAction SilentlyContinue)");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("function Install-WinGetIfMissing {");
+        sb.AppendLine("    if (Test-WinGetReady) { return $true }");
+        sb.AppendLine("    Write-Host 'WinGet est absent. Tentative d''installation automatique...' -ForegroundColor Yellow");
+        sb.AppendLine("    try {");
+        sb.AppendLine("        Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop");
+        sb.AppendLine("        if (Test-WinGetReady) { return $true }");
+        sb.AppendLine("    } catch {}");
+        sb.AppendLine("    $tmpDir = Join-Path $env:TEMP ('Nunute-WinGet-' + [guid]::NewGuid().ToString('N'))");
+        sb.AppendLine("    New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null");
+        sb.AppendLine("    try {");
+        sb.AppendLine("        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12");
+        sb.AppendLine("        $headers = @{ 'User-Agent' = 'Nunute-Deploy' }");
+        sb.AppendLine("        $vcLibs = Join-Path $tmpDir 'Microsoft.VCLibs.x64.14.00.Desktop.appx'");
+        sb.AppendLine("        Invoke-WebRequest -Uri 'https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx' -OutFile $vcLibs -UseBasicParsing");
+        sb.AppendLine("        $uiZip = Join-Path $tmpDir 'Microsoft.UI.Xaml.2.8.6.zip'");
+        sb.AppendLine("        $uiDir = Join-Path $tmpDir 'uixaml'");
+        sb.AppendLine("        Invoke-WebRequest -Uri 'https://www.nuget.org/api/v2/package/Microsoft.UI.Xaml/2.8.6' -OutFile $uiZip -UseBasicParsing");
+        sb.AppendLine("        Expand-Archive -Path $uiZip -DestinationPath $uiDir -Force");
+        sb.AppendLine("        $uiAppx = Get-ChildItem -Path $uiDir -Filter '*x64*.appx' -Recurse | Select-Object -First 1");
+        sb.AppendLine("        $bundleUrl = 'https://aka.ms/getwinget'");
+        sb.AppendLine("        try {");
+        sb.AppendLine("            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/microsoft/winget-cli/releases/latest' -Headers $headers");
+        sb.AppendLine("            $asset = $rel.assets | Where-Object { $_.name -like '*.msixbundle' } | Select-Object -First 1");
+        sb.AppendLine("            if ($asset -and $asset.browser_download_url) { $bundleUrl = $asset.browser_download_url }");
+        sb.AppendLine("        } catch {}");
+        sb.AppendLine("        $bundlePath = Join-Path $tmpDir 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'");
+        sb.AppendLine("        Invoke-WebRequest -Uri $bundleUrl -OutFile $bundlePath -Headers $headers -UseBasicParsing");
+        sb.AppendLine("        try { Add-AppxPackage -Path $vcLibs -ErrorAction SilentlyContinue } catch {}");
+        sb.AppendLine("        if ($uiAppx) { try { Add-AppxPackage -Path $uiAppx.FullName -ErrorAction SilentlyContinue } catch {} }");
+        sb.AppendLine("        Add-AppxPackage -Path $bundlePath -ForceApplicationShutdown -ErrorAction Stop");
+        sb.AppendLine("        Start-Sleep -Seconds 1");
+        sb.AppendLine("        if (Test-WinGetReady) { return $true }");
+        sb.AppendLine("    } catch {");
+        sb.AppendLine("        Write-Host \"Erreur lors de l'installation de WinGet : $($_.Exception.Message)\" -ForegroundColor Red");
+        sb.AppendLine("    } finally {");
+        sb.AppendLine("        Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue");
+        sb.AppendLine("    }");
+        sb.AppendLine("    return $false");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine("if (-not (Install-WinGetIfMissing)) {");
+        sb.AppendLine("    Write-Host 'Impossible d''installer ou de détecter WinGet sur ce poste.' -ForegroundColor Red");
         sb.AppendLine("    exit 1");
         sb.AppendLine("}");
         sb.AppendLine();
@@ -1626,15 +1911,12 @@ public partial class MainWindow : Window
         sb.AppendLine("$ok = 0; $ko = 0");
         sb.AppendLine("foreach ($pkg in $packages) {");
         sb.AppendLine("    Write-Host \"=== Installation de $($pkg.Name) ($($pkg.Id)) ===\" -ForegroundColor Cyan");
-        sb.AppendLine("    $wingetArgs = @('install', '--id', $pkg.Id, '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements')");
-        sb.AppendLine("    if (-not [string]::IsNullOrWhiteSpace($pkg.Scope)) {");
-        sb.AppendLine("        $wingetArgs += @('--scope', $pkg.Scope)");
-        sb.AppendLine("    }");
-        sb.AppendLine("    if (-not [string]::IsNullOrWhiteSpace($pkg.Override)) {");
-        sb.AppendLine("        $wingetArgs += @('--override', $pkg.Override)");
-        sb.AppendLine("    }");
+        sb.AppendLine("    $wingetArgs = @('install', '--id', $pkg.Id, '-e', '--accept-package-agreements', '--accept-source-agreements')");
+        sb.AppendLine("    if (-not $Interactive) { $wingetArgs += '--silent' }");
+        sb.AppendLine("    if (-not [string]::IsNullOrWhiteSpace($pkg.Scope)) { $wingetArgs += @('--scope', $pkg.Scope) }");
+        sb.AppendLine("    if (-not [string]::IsNullOrWhiteSpace($pkg.Override)) { $wingetArgs += @('--override', $pkg.Override) }");
         sb.AppendLine("    & winget @wingetArgs");
-        sb.AppendLine("    if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189) {");
+        sb.AppendLine("    if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189 -or $LASTEXITCODE -eq -1978335135) {");
         sb.AppendLine("        $ok++");
         sb.AppendLine("    } else {");
         sb.AppendLine("        Write-Host \"Échec pour $($pkg.Name) (code $LASTEXITCODE)\" -ForegroundColor Yellow");

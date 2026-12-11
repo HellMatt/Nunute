@@ -259,7 +259,24 @@ public class LanguageService
         ["refresh_btn_tooltip"] = "Actualiser l'état des applications (F5)",
 		["startup_update_title"] = "Mise à jour disponible — Nunute",
         ["startup_update_prompt"] = "Une nouvelle version de Nunute est disponible : v{0}{1}\nVersion installée : v{2}\n\nVoulez-vous la télécharger et l'installer maintenant ?",
-        ["ctx_open_settings"] = "Modifier dans les paramètres"
+        ["ctx_open_settings"] = "Modifier dans les paramètres",
+		["nav_applications"] = "Applications",
+        ["nav_shortcuts"] = "Raccourcis",
+        ["shortcuts_search_placeholder"] = "Rechercher un raccourci par nom ou URL...",
+        ["shortcuts_add_desktop_btn"] = "Ajouter les raccourcis",
+        ["shortcuts_selection_count"] = "{0} / {1} raccourci(s) sélectionné(s)",
+        ["shortcuts_on_desktop_badge"] = "Sur le Bureau",
+        ["shortcuts_added_status"] = "{0} raccourci(s) créé(s) sur le Bureau.",
+        ["shortcuts_empty_hint"] = "Aucun raccourci configuré. Ajoutez-en depuis Paramètres → Raccourcis.",
+        ["settings_tab_applications"] = "Applications",
+        ["settings_tab_shortcuts"] = "Raccourcis",
+        ["settings_shortcuts_group"] = "Raccourcis web configurés (shortcuts.json)",
+        ["col_url"] = "URL",
+        ["placeholder_shortcut_name"] = "Nom du raccourci (ex. Intranet)",
+        ["placeholder_shortcut_url"] = "URL (ex. https://intranet.domaine.fr)",
+        ["placeholder_shortcut_icon"] = "Icône : URL, .ico, .png (vide = favicon auto)",
+        ["placeholder_shortcuts_filter"] = "Filtrer les raccourcis configurés...",
+        ["settings_shortcut_delete_multi_confirm"] = "Voulez-vous vraiment supprimer les {0} raccourcis sélectionnés ?"
     };
 
     private static Dictionary<string, string> CreateEnglishEntries() => new()
@@ -428,6 +445,23 @@ public class LanguageService
         ["refresh_btn_tooltip"] = "Refresh application status (F5)",
 		["startup_update_title"] = "Update Available — Nunute",
         ["startup_update_prompt"] = "A new version of Nunute is available: v{0}{1}\nCurrent version: v{2}\n\nDo you want to download and install it now?",
-        ["ctx_open_settings"] = "Edit in Settings"
+        ["ctx_open_settings"] = "Edit in Settings",
+		["nav_applications"] = "Applications",
+        ["nav_shortcuts"] = "Shortcuts",
+        ["shortcuts_search_placeholder"] = "Search shortcuts by name or URL...",
+        ["shortcuts_add_desktop_btn"] = "Add shortcuts",
+        ["shortcuts_selection_count"] = "{0} / {1} shortcut(s) selected",
+        ["shortcuts_on_desktop_badge"] = "On Desktop",
+        ["shortcuts_added_status"] = "{0} shortcut(s) added to Desktop.",
+        ["shortcuts_empty_hint"] = "No shortcuts configured yet. Add some in Settings → Shortcuts.",
+        ["settings_tab_applications"] = "Applications",
+        ["settings_tab_shortcuts"] = "Shortcuts",
+        ["settings_shortcuts_group"] = "Configured web shortcuts (shortcuts.json)",
+        ["col_url"] = "URL",
+        ["placeholder_shortcut_name"] = "Shortcut name (e.g. Intranet)",
+        ["placeholder_shortcut_url"] = "URL (e.g. https://intranet.domain.com)",
+        ["placeholder_shortcut_icon"] = "Icon: URL, .ico, .png (empty = auto favicon)",
+        ["placeholder_shortcuts_filter"] = "Filter configured shortcuts...",
+        ["settings_shortcut_delete_multi_confirm"] = "Are you sure you want to delete the {0} selected shortcuts?"
     };
 }

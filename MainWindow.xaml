@@ -4,14 +4,51 @@
         xmlns:local="clr-namespace:Nunute"
         Title="{DynamicResource app_title}"
         Icon="Assets/app.ico"
-        Width="1200" Height="690"
-        MinWidth="650" MinHeight="520"
+        Width="1200" Height="700"
+        MinWidth="680" MinHeight="520"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBgBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}"
         SizeChanged="OnWindowSizeChanged"
         PreviewKeyDown="OnWindowPreviewKeyDown">
     <Window.Resources>
+        <!-- Style des boutons carrés de navigation (Applications / Raccourcis) -->
+        <Style x:Key="SquareNavTabStyle" TargetType="{x:Type RadioButton}">
+            <Setter Property="Width" Value="78" />
+            <Setter Property="Height" Value="58" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type RadioButton}">
+                        <Border x:Name="TileBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="4">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TileBorder" Property="BorderBrush" Value="#0284C7" />
+                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="TileBorder" Property="Background" Value="#0284C7" />
+                                <Setter TargetName="TileBorder" Property="BorderBrush" Value="#0369A1" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <DataTemplate x:Key="CategoryCardTemplate">
             <Border Background="{DynamicResource CardBgBrush}"
                     BorderBrush="{DynamicResource CardBorderBrush}"
@@ -147,302 +184,222 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+
+        <DataTemplate x:Key="ShortcutCardTemplate">
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="5"
+                    Margin="0,0,0,6"
+                    Padding="9,7"
+                    ToolTip="{Binding ToolTipText}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Right"
+                            Background="#14532D"
+                            BorderBrush="#22C55E"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="6,2"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center"
+                            Visibility="{Binding DesktopBadgeVisibility}">
+                        <TextBlock Text="{DynamicResource shortcuts_on_desktop_badge}"
+                                   Foreground="#DCFCE7"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold" />
+                    </Border>
+
+                    <CheckBox IsChecked="{Binding IsChecked}"
+                              VerticalAlignment="Center"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch"
+                              VerticalContentAlignment="Center">
+                        <DockPanel>
+                            <Image DockPanel.Dock="Left"
+                                   Source="{Binding Icon}"
+                                   Width="20" Height="20"
+                                   Margin="6,0,10,0"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   VerticalAlignment="Center" />
+
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}"
+                                           FontWeight="SemiBold"
+                                           FontSize="13"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Url}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                    </CheckBox>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
 
     <DockPanel Margin="12">
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-                <Image Source="Assets/nunute-icon-256.png"
-                       Width="28" Height="28"
-                       RenderOptions.BitmapScalingMode="HighQuality"
-                       Margin="0,0,10,0" />
-                <TextBlock Text="{DynamicResource app_title}"
-                           FontSize="19"
-                           FontWeight="Bold"
-                           Foreground="{DynamicResource PrimaryTextBrush}"
-                           VerticalAlignment="Center" />
-            </StackPanel>
-
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                <ComboBox x:Name="LangCombo"
-                          Width="64"
-                          Padding="6,4"
-                          Margin="0,0,6,0"
-                          VerticalContentAlignment="Center" />
-
-                <Button x:Name="ThemeToggleBtn"
-                        Width="32"
-                        Padding="0,4"
-                        Margin="0,0,6,0"
-                        Click="OnToggleThemeClick">
-                    <Grid Width="16" Height="16">
-                        <Path x:Name="SunIcon"
-                              Fill="#F59E0B"
+        <!-- En-tête supérieur avec boutons carrés Applications / Raccourcis -->
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                <RadioButton x:Name="NavApplicationsBtn"
+                             GroupName="MainNavView"
+                             Style="{StaticResource SquareNavTabStyle}"
+                             IsChecked="True"
+                             Margin="0,0,6,0"
+                             Checked="OnNavTabChanged">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Path Width="20" Height="20"
                               Stretch="Uniform"
-                              Data="M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M3.36,17L5.12,13.23C5.26,14 5.53,14.78 5.95,15.5C6.37,16.24 6.91,16.86 7.5,17.37L3.36,17M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M20.64,17L16.5,17.36C17.09,16.85 17.62,16.22 18.04,15.5C18.46,14.77 18.73,14 18.87,13.21L20.64,17M12,22L9.59,18.56C10.33,18.83 11.14,19 12,19C12.82,19 13.63,18.83 14.37,18.56L12,22Z" />
-
-                        <Path x:Name="MoonIcon"
-                              Fill="#93C5FD"
-                              Stretch="Uniform"
-                              Visibility="Collapsed"
-                              Data="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95Z" />
-                    </Grid>
-                </Button>
-
-                <Button x:Name="LogsMenuBtn"
-                        Padding="10,4"
-                        Margin="0,0,6,0"
-                        Click="OnLogsMenuClick">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="LiveLogIndicator"
-                                 Width="7" Height="7"
-                                 Fill="#10B981"
-                                 Margin="0,0,6,0"
-                                 Visibility="Collapsed"
-                                 VerticalAlignment="Center" />
-                        <TextBlock Text="{DynamicResource logs_menu_btn}" />
-                        <TextBlock Text=" ▾" FontSize="10" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="AdvancedBtn"
-                        Padding="10,4"
-                        Margin="0,0,6,0"
-                        Click="OnAdvancedMenuClick">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{DynamicResource advanced_menu_btn}" />
-                        <TextBlock Text=" ▾" FontSize="10" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-
-                <Button x:Name="AboutBtn"
-                        Content="{DynamicResource about_btn}"
-                        Padding="9,4"
-                        Margin="0,0,6,0"
-                        Click="OnAboutClick" />
-
-                <Button x:Name="UpdateBadgeBtn"
-                        Style="{StaticResource PrimaryAccentButtonStyle}"
-                        Padding="8,4"
-                        Margin="0,0,6,0"
-                        Visibility="Collapsed"
-                        Click="OnUpdateBadgeClick" />
-
-                <Button x:Name="SettingsBtn"
-                        Content="{DynamicResource settings_btn}"
-                        Padding="10,4"
-                        Margin="0,0,6,0"
-                        Click="OnSettingsClick" />
-
-                <Border x:Name="AdminActiveBadge"
-                        Background="#14532D"
-                        BorderBrush="#22C55E"
-                        BorderThickness="1"
-                        CornerRadius="4"
-                        Padding="8,3"
-                        VerticalAlignment="Center"
-                        Visibility="Collapsed"
-                        ToolTip="{DynamicResource admin_badge_tooltip}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="🛡 " Foreground="#86EFAC" FontSize="11" />
-                        <TextBlock Text="{DynamicResource admin_badge_active}"
-                                   Foreground="#DCFCE7"
+                              HorizontalAlignment="Center"
+                              Margin="0,0,0,4"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                              Data="M4,4H10V10H4V4M14,4H20V10H14V4M4,14H10V20H4V14M14,14H20V20H14V14Z" />
+                        <TextBlock Text="{DynamicResource nav_applications}"
+                                   FontSize="11"
                                    FontWeight="SemiBold"
-                                   FontSize="11.5" />
+                                   HorizontalAlignment="Center" />
                     </StackPanel>
-                </Border>
+                </RadioButton>
 
-                <Button x:Name="RelaunchAdminBtn"
-                        Padding="9,4"
-                        Visibility="Collapsed"
-                        ToolTip="{DynamicResource admin_relaunch_tooltip}"
-                        Click="OnRelaunchAdminClick">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="🛡 " FontSize="11" />
-                        <TextBlock Text="{DynamicResource admin_relaunch_btn}" />
+                <RadioButton x:Name="NavShortcutsBtn"
+                             GroupName="MainNavView"
+                             Style="{StaticResource SquareNavTabStyle}"
+                             Checked="OnNavTabChanged">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Path Width="20" Height="20"
+                              Stretch="Uniform"
+                              HorizontalAlignment="Center"
+                              Margin="0,0,0,4"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                              Data="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+                        <TextBlock Text="{DynamicResource nav_shortcuts}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" />
                     </StackPanel>
-                </Button>
+                </RadioButton>
             </StackPanel>
-        </StackPanel>
 
-        <Border x:Name="WingetWarningBanner"
-                DockPanel.Dock="Top"
-                Background="{DynamicResource WarningBgBrush}"
-                BorderBrush="{DynamicResource WarningBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="5"
-                Padding="10,7"
-                Margin="0,0,0,8"
-                Visibility="Collapsed">
-            <DockPanel>
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                    <Button x:Name="InstallWingetBtn"
-                            Content="{DynamicResource winget_install_btn}"
-                            Padding="8,3"
-                            Margin="6,0,6,0"
-                            Click="OnInstallWingetClick" />
-                    <Button x:Name="RetryWingetBtn"
-                            Content="{DynamicResource winget_retry_btn}"
-                            Padding="8,3"
-                            Click="OnRetryWingetCheckClick" />
+            <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                    <Image Source="Assets/nunute-icon-256.png"
+                           Width="28" Height="28"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Margin="0,0,10,0" />
+                    <TextBlock Text="{DynamicResource app_title}"
+                               FontSize="19"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource PrimaryTextBrush}"
+                               VerticalAlignment="Center" />
                 </StackPanel>
-                <TextBlock x:Name="WingetBannerText"
-                           Text="{DynamicResource winget_missing_banner}"
-                           Foreground="{DynamicResource WarningTextBrush}"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center"
-                           TextWrapping="Wrap" />
-            </DockPanel>
-        </Border>
 
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <TextBlock DockPanel.Dock="Left"
-                       Text="{DynamicResource preset_label}"
-                       VerticalAlignment="Center"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource PrimaryTextBrush}"
-                       Margin="0,0,8,0" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <ComboBox x:Name="LangCombo"
+                              Width="64"
+                              Padding="6,4"
+                              Margin="0,0,6,0"
+                              VerticalContentAlignment="Center" />
 
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                <Button x:Name="ApplyPresetBtn"
-                        Content="{DynamicResource preset_apply_btn}"
-                        Padding="9,3"
-                        Margin="6,0,4,0"
-                        Click="OnApplyPresetClick" />
-                <Button x:Name="SavePresetBtn"
-                        Content="+"
-                        FontWeight="Bold"
-                        Width="26"
-                        Padding="0,3"
-                        Margin="0,0,4,0"
-                        ToolTip="{DynamicResource preset_save_tooltip}"
-                        Click="OnSavePresetClick" />
-                <Button x:Name="DeletePresetBtn"
-                        Content="✕"
-                        Width="26"
-                        Padding="0,3"
-                        Margin="0,0,6,0"
-                        ToolTip="{DynamicResource preset_delete_tooltip}"
-                        Click="OnDeletePresetClick" />
-                <Button x:Name="CapturePcBtn"
-                        Content="{DynamicResource preset_capture_btn}"
-                        Padding="9,3"
-                        ToolTip="{DynamicResource preset_capture_tooltip}"
-                        Click="OnCapturePcPresetClick" />
+                    <Button x:Name="ThemeToggleBtn"
+                            Width="32"
+                            Padding="0,4"
+                            Margin="0,0,6,0"
+                            Click="OnToggleThemeClick">
+                        <Grid Width="16" Height="16">
+                            <Path x:Name="SunIcon"
+                                  Fill="#F59E0B"
+                                  Stretch="Uniform"
+                                  Data="M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M3.36,17L5.12,13.23C5.26,14 5.53,14.78 5.95,15.5C6.37,16.24 6.91,16.86 7.5,17.37L3.36,17M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M20.64,17L16.5,17.36C17.09,16.85 17.62,16.22 18.04,15.5C18.46,14.77 18.73,14 18.87,13.21L20.64,17M12,22L9.59,18.56C10.33,18.83 11.14,19 12,19C12.82,19 13.63,18.83 14.37,18.56L12,22Z" />
+
+                            <Path x:Name="MoonIcon"
+                                  Fill="#93C5FD"
+                                  Stretch="Uniform"
+                                  Visibility="Collapsed"
+                                  Data="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95Z" />
+                        </Grid>
+                    </Button>
+
+                    <Button x:Name="LogsMenuBtn"
+                            Padding="10,4"
+                            Margin="0,0,6,0"
+                            Click="OnLogsMenuClick">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="LiveLogIndicator"
+                                     Width="7" Height="7"
+                                     Fill="#10B981"
+                                     Margin="0,0,6,0"
+                                     Visibility="Collapsed"
+                                     VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource logs_menu_btn}" />
+                            <TextBlock Text=" ▾" FontSize="10" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="AdvancedBtn"
+                            Padding="10,4"
+                            Margin="0,0,6,0"
+                            Click="OnAdvancedMenuClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{DynamicResource advanced_menu_btn}" />
+                            <TextBlock Text=" ▾" FontSize="10" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="AboutBtn"
+                            Content="{DynamicResource about_btn}"
+                            Padding="9,4"
+                            Margin="0,0,6,0"
+                            Click="OnAboutClick" />
+
+                    <Button x:Name="UpdateBadgeBtn"
+                            Style="{StaticResource PrimaryAccentButtonStyle}"
+                            Padding="8,4"
+                            Margin="0,0,6,0"
+                            Visibility="Collapsed"
+                            Click="OnUpdateBadgeClick" />
+
+                    <Button x:Name="SettingsBtn"
+                            Content="{DynamicResource settings_btn}"
+                            Padding="10,4"
+                            Margin="0,0,6,0"
+                            Click="OnSettingsClick" />
+
+                    <Border x:Name="AdminActiveBadge"
+                            Background="#14532D"
+                            BorderBrush="#22C55E"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="8,3"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed"
+                            ToolTip="{DynamicResource admin_badge_tooltip}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🛡 " Foreground="#86EFAC" FontSize="11" />
+                            <TextBlock Text="{DynamicResource admin_badge_active}"
+                                       Foreground="#DCFCE7"
+                                       FontWeight="SemiBold"
+                                       FontSize="11.5" />
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="RelaunchAdminBtn"
+                            Padding="9,4"
+                            Visibility="Collapsed"
+                            ToolTip="{DynamicResource admin_relaunch_tooltip}"
+                            Click="OnRelaunchAdminClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🛡 " FontSize="11" />
+                            <TextBlock Text="{DynamicResource admin_relaunch_btn}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </StackPanel>
-
-            <ComboBox x:Name="PresetCombo"
-                      DisplayMemberPath="Name"
-                      VerticalContentAlignment="Center"
-                      Padding="6,3" />
         </DockPanel>
 
-        <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-            <TextBox x:Name="FilterBox"
-                     local:WatermarkHelper.Watermark="{DynamicResource placeholder_search}"
-                     VerticalContentAlignment="Center"
-                     Padding="7,5,28,5"
-                     TextChanged="OnFilterTextChanged"
-                     KeyDown="OnFilterKeyDown" />
-            <Button x:Name="ClearFilterBtn"
-                    Content="×"
-                    FontSize="14"
-                    FontWeight="Bold"
-                    Width="22"
-                    Height="22"
-                    Padding="0,-2,0,0"
-                    Margin="0,0,4,0"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    BorderThickness="0"
-                    Background="Transparent"
-                    ToolTip="{DynamicResource main_clear_search_tooltip}"
-                    Visibility="Collapsed"
-                    Click="OnClearFilterClick" />
-        </Grid>
-
-        <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,6">
-            <RadioButton x:Name="FilterAllBtn"
-                         GroupName="StatusFilter"
-                         Style="{StaticResource {x:Type ToggleButton}}"
-                         IsChecked="True"
-                         Padding="10,4"
-                         Margin="0,0,5,0"
-                         Checked="OnStatusFilterChanged">
-                <TextBlock x:Name="FilterAllText" Text="{DynamicResource filter_status_all}" />
-            </RadioButton>
-
-            <RadioButton x:Name="FilterInstalledBtn"
-                         GroupName="StatusFilter"
-                         Style="{StaticResource {x:Type ToggleButton}}"
-                         Padding="10,4"
-                         Margin="0,0,5,0"
-                         Checked="OnStatusFilterChanged">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="8" Height="8" Fill="#2E7D32" Margin="0,0,6,0" VerticalAlignment="Center" />
-                    <TextBlock x:Name="FilterInstalledText" Text="{DynamicResource filter_status_installed}" />
-                </StackPanel>
-            </RadioButton>
-
-            <RadioButton x:Name="FilterUpdatesBtn"
-                         GroupName="StatusFilter"
-                         Style="{StaticResource {x:Type ToggleButton}}"
-                         Padding="10,4"
-                         Margin="0,0,5,0"
-                         Checked="OnStatusFilterChanged">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="8" Height="8" Fill="#EF6C00" Margin="0,0,6,0" VerticalAlignment="Center" />
-                    <TextBlock x:Name="FilterUpdatesText" Text="{DynamicResource filter_status_updates}" />
-                </StackPanel>
-            </RadioButton>
-
-            <RadioButton x:Name="FilterNotInstalledBtn"
-                         GroupName="StatusFilter"
-                         Style="{StaticResource {x:Type ToggleButton}}"
-                         Padding="10,4"
-                         Checked="OnStatusFilterChanged">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="8" Height="8" Fill="#9E9E9E" Margin="0,0,6,0" VerticalAlignment="Center" />
-                    <TextBlock x:Name="FilterNotInstalledText" Text="{DynamicResource filter_status_not_installed}" />
-                </StackPanel>
-            </RadioButton>
-
-            <Button x:Name="ResetFiltersBtn"
-                    Content="{DynamicResource filter_reset_btn}"
-                    Padding="10,4"
-                    Margin="8,0,0,0"
-                    IsEnabled="False"
-                    ToolTip="{DynamicResource filter_reset_tooltip}"
-                    Click="OnResetFiltersClick" />
-        </StackPanel>
-
-        <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,8">
-            <Button x:Name="SelectUpdatesBtn"
-                    Content="{DynamicResource select_updates_btn}"
-                    Padding="9,3"
-                    Margin="0,0,6,0"
-                    Click="OnSelectUpdatesClick" />
-            <Button x:Name="SelectAllBtn"
-                    Content="{DynamicResource select_all_btn}"
-                    Padding="9,3"
-                    Margin="0,0,6,0"
-                    Click="OnSelectAllClick" />
-            <Button x:Name="DeselectAllBtn"
-                    Content="{DynamicResource deselect_all_btn}"
-                    Padding="9,3"
-                    Margin="0,0,10,0"
-                    Click="OnDeselectAllClick" />
-            <Button x:Name="CollapseAllBtn"
-                    Content="{DynamicResource collapse_all_btn}"
-                    Padding="9,3"
-                    Margin="0,0,6,0"
-                    Click="OnCollapseAllClick" />
-            <Button x:Name="ExpandAllBtn"
-                    Content="{DynamicResource expand_all_btn}"
-                    Padding="9,3"
-                    Click="OnExpandAllClick" />
-        </StackPanel>
-
+        <!-- Barre du bas partagée -->
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <ProgressBar x:Name="ActionProgress"
                          Height="6"
@@ -450,7 +407,8 @@
                          Visibility="Collapsed" />
 
             <DockPanel>
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <!-- Boutons d'action de l'onglet Applications -->
+                <StackPanel x:Name="AppsBottomActions" Orientation="Horizontal" DockPanel.Dock="Right">
                     <Button x:Name="CancelBatchBtn"
                             Content="{DynamicResource cancel_btn}"
                             Padding="11,5"
@@ -476,6 +434,19 @@
                             Padding="13,5"
                             IsEnabled="False"
                             Click="OnDownloadClick" />
+                </StackPanel>
+
+                <!-- Bouton d'action de l'onglet Raccourcis -->
+                <StackPanel x:Name="ShortcutsBottomActions"
+                            Orientation="Horizontal"
+                            DockPanel.Dock="Right"
+                            Visibility="Collapsed">
+                    <Button x:Name="AddShortcutsBtn"
+                            Content="{DynamicResource shortcuts_add_desktop_btn}"
+                            Style="{StaticResource PrimaryAccentButtonStyle}"
+                            Padding="14,5"
+                            IsEnabled="False"
+                            Click="OnAddShortcutsToDesktopClick" />
                 </StackPanel>
 
                 <DockPanel VerticalAlignment="Center">
@@ -515,6 +486,7 @@
             </DockPanel>
         </StackPanel>
 
+        <!-- Console en direct -->
         <Border x:Name="LiveLogDrawer"
                 DockPanel.Dock="Bottom"
                 Height="145"
@@ -560,22 +532,268 @@
             </DockPanel>
         </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <Grid x:Name="CategoriesGrid">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition x:Name="ColumnsGapDef" Width="10" />
-                    <ColumnDefinition x:Name="RightColumnDef" Width="*" />
-                </Grid.ColumnDefinitions>
+        <!-- Contenu principal : bascule entre Applications et Raccourcis -->
+        <Grid>
+            <!-- VUE 1 : APPLICATIONS -->
+            <DockPanel x:Name="ApplicationsView">
+                <Border x:Name="WingetWarningBanner"
+                        DockPanel.Dock="Top"
+                        Background="{DynamicResource WarningBgBrush}"
+                        BorderBrush="{DynamicResource WarningBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="5"
+                        Padding="10,7"
+                        Margin="0,0,0,8"
+                        Visibility="Collapsed">
+                    <DockPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                            <Button x:Name="InstallWingetBtn"
+                                    Content="{DynamicResource winget_install_btn}"
+                                    Padding="8,3"
+                                    Margin="6,0,6,0"
+                                    Click="OnInstallWingetClick" />
+                            <Button x:Name="RetryWingetBtn"
+                                    Content="{DynamicResource winget_retry_btn}"
+                                    Padding="8,3"
+                                    Click="OnRetryWingetCheckClick" />
+                        </StackPanel>
+                        <TextBlock x:Name="WingetBannerText"
+                                   Text="{DynamicResource winget_missing_banner}"
+                                   Foreground="{DynamicResource WarningTextBrush}"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
 
-                <ItemsControl x:Name="LeftColumnGroups"
-                              Grid.Column="0"
-                              ItemTemplate="{StaticResource CategoryCardTemplate}" />
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBlock DockPanel.Dock="Left"
+                               Text="{DynamicResource preset_label}"
+                               VerticalAlignment="Center"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}"
+                               Margin="0,0,8,0" />
 
-                <ItemsControl x:Name="RightColumnGroups"
-                              Grid.Column="2"
-                              ItemTemplate="{StaticResource CategoryCardTemplate}" />
-            </Grid>
-        </ScrollViewer>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                        <Button x:Name="ApplyPresetBtn"
+                                Content="{DynamicResource preset_apply_btn}"
+                                Padding="9,3"
+                                Margin="6,0,4,0"
+                                Click="OnApplyPresetClick" />
+                        <Button x:Name="SavePresetBtn"
+                                Content="+"
+                                FontWeight="Bold"
+                                Width="26"
+                                Padding="0,3"
+                                Margin="0,0,4,0"
+                                ToolTip="{DynamicResource preset_save_tooltip}"
+                                Click="OnSavePresetClick" />
+                        <Button x:Name="DeletePresetBtn"
+                                Content="✕"
+                                Width="26"
+                                Padding="0,3"
+                                Margin="0,0,6,0"
+                                ToolTip="{DynamicResource preset_delete_tooltip}"
+                                Click="OnDeletePresetClick" />
+                        <Button x:Name="CapturePcBtn"
+                                Content="{DynamicResource preset_capture_btn}"
+                                Padding="9,3"
+                                ToolTip="{DynamicResource preset_capture_tooltip}"
+                                Click="OnCapturePcPresetClick" />
+                    </StackPanel>
+
+                    <ComboBox x:Name="PresetCombo"
+                              DisplayMemberPath="Name"
+                              VerticalContentAlignment="Center"
+                              Padding="6,3" />
+                </DockPanel>
+
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBox x:Name="FilterBox"
+                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_search}"
+                             VerticalContentAlignment="Center"
+                             Padding="7,5,28,5"
+                             TextChanged="OnFilterTextChanged"
+                             KeyDown="OnFilterKeyDown" />
+                    <Button x:Name="ClearFilterBtn"
+                            Content="×"
+                            FontSize="14"
+                            FontWeight="Bold"
+                            Width="22"
+                            Height="22"
+                            Padding="0,-2,0,0"
+                            Margin="0,0,4,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            ToolTip="{DynamicResource main_clear_search_tooltip}"
+                            Visibility="Collapsed"
+                            Click="OnClearFilterClick" />
+                </Grid>
+
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <RadioButton x:Name="FilterAllBtn"
+                                 GroupName="StatusFilter"
+                                 Style="{StaticResource {x:Type ToggleButton}}"
+                                 IsChecked="True"
+                                 Padding="10,4"
+                                 Margin="0,0,5,0"
+                                 Checked="OnStatusFilterChanged">
+                        <TextBlock x:Name="FilterAllText" Text="{DynamicResource filter_status_all}" />
+                    </RadioButton>
+
+                    <RadioButton x:Name="FilterInstalledBtn"
+                                 GroupName="StatusFilter"
+                                 Style="{StaticResource {x:Type ToggleButton}}"
+                                 Padding="10,4"
+                                 Margin="0,0,5,0"
+                                 Checked="OnStatusFilterChanged">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="#2E7D32" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="FilterInstalledText" Text="{DynamicResource filter_status_installed}" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="FilterUpdatesBtn"
+                                 GroupName="StatusFilter"
+                                 Style="{StaticResource {x:Type ToggleButton}}"
+                                 Padding="10,4"
+                                 Margin="0,0,5,0"
+                                 Checked="OnStatusFilterChanged">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="#EF6C00" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="FilterUpdatesText" Text="{DynamicResource filter_status_updates}" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="FilterNotInstalledBtn"
+                                 GroupName="StatusFilter"
+                                 Style="{StaticResource {x:Type ToggleButton}}"
+                                 Padding="10,4"
+                                 Checked="OnStatusFilterChanged">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="#9E9E9E" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="FilterNotInstalledText" Text="{DynamicResource filter_status_not_installed}" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <Button x:Name="ResetFiltersBtn"
+                            Content="{DynamicResource filter_reset_btn}"
+                            Padding="10,4"
+                            Margin="8,0,0,0"
+                            IsEnabled="False"
+                            ToolTip="{DynamicResource filter_reset_tooltip}"
+                            Click="OnResetFiltersClick" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button x:Name="SelectUpdatesBtn"
+                            Content="{DynamicResource select_updates_btn}"
+                            Padding="9,3"
+                            Margin="0,0,6,0"
+                            Click="OnSelectUpdatesClick" />
+                    <Button x:Name="SelectAllBtn"
+                            Content="{DynamicResource select_all_btn}"
+                            Padding="9,3"
+                            Margin="0,0,6,0"
+                            Click="OnSelectAllClick" />
+                    <Button x:Name="DeselectAllBtn"
+                            Content="{DynamicResource deselect_all_btn}"
+                            Padding="9,3"
+                            Margin="0,0,10,0"
+                            Click="OnDeselectAllClick" />
+                    <Button x:Name="CollapseAllBtn"
+                            Content="{DynamicResource collapse_all_btn}"
+                            Padding="9,3"
+                            Margin="0,0,6,0"
+                            Click="OnCollapseAllClick" />
+                    <Button x:Name="ExpandAllBtn"
+                            Content="{DynamicResource expand_all_btn}"
+                            Padding="9,3"
+                            Click="OnExpandAllClick" />
+                </StackPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <Grid x:Name="CategoriesGrid">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="ColumnsGapDef" Width="10" />
+                            <ColumnDefinition x:Name="RightColumnDef" Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ItemsControl x:Name="LeftColumnGroups"
+                                      Grid.Column="0"
+                                      ItemTemplate="{StaticResource CategoryCardTemplate}" />
+
+                        <ItemsControl x:Name="RightColumnGroups"
+                                      Grid.Column="2"
+                                      ItemTemplate="{StaticResource CategoryCardTemplate}" />
+                    </Grid>
+                </ScrollViewer>
+            </DockPanel>
+
+            <!-- VUE 2 : RACCOURCIS -->
+            <DockPanel x:Name="ShortcutsView" Visibility="Collapsed">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBox x:Name="ShortcutFilterBox"
+                             local:WatermarkHelper.Watermark="{DynamicResource shortcuts_search_placeholder}"
+                             VerticalContentAlignment="Center"
+                             Padding="7,5,28,5"
+                             TextChanged="OnShortcutFilterChanged" />
+                    <Button x:Name="ClearShortcutFilterBtn"
+                            Content="×"
+                            FontSize="14"
+                            FontWeight="Bold"
+                            Width="22"
+                            Height="22"
+                            Padding="0,-2,0,0"
+                            Margin="0,0,4,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            Visibility="Collapsed"
+                            Click="OnClearShortcutFilterClick" />
+                </Grid>
+
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button Content="{DynamicResource select_all_btn}"
+                            Padding="9,3"
+                            Margin="0,0,6,0"
+                            Click="OnSelectAllShortcutsClick" />
+                    <Button Content="{DynamicResource deselect_all_btn}"
+                            Padding="9,3"
+                            Click="OnDeselectAllShortcutsClick" />
+                </StackPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock x:Name="ShortcutsEmptyHint"
+                                   Text="{DynamicResource shortcuts_empty_hint}"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   FontStyle="Italic"
+                                   Margin="4,10"
+                                   Visibility="Collapsed" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition x:Name="ShortcutColumnsGapDef" Width="10" />
+                                <ColumnDefinition x:Name="ShortcutRightColumnDef" Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <ItemsControl x:Name="LeftShortcutsList"
+                                          Grid.Column="0"
+                                          ItemTemplate="{StaticResource ShortcutCardTemplate}" />
+
+                            <ItemsControl x:Name="RightShortcutsList"
+                                          Grid.Column="2"
+                                          ItemTemplate="{StaticResource ShortcutCardTemplate}" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
     </DockPanel>
 </Window>

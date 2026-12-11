@@ -11,15 +11,23 @@ public partial class SettingsWindow : Window
     private readonly WingetService _winget = new();
     private readonly IconService _icons = new();
     private readonly AppSizeService _sizes = new();
+    private readonly ShortcutService _shortcutsService = new();
 
-    public SettingsWindow()
+    public SettingsWindow(bool openShortcutsTab = false)
     {
         InitializeComponent();
         RefreshCategories();
         RefreshConfiguredGrid();
+        RefreshShortcutsGrid();
+        _ = LoadShortcutsGridIconsAsync();
+
+        if (openShortcutsTab)
+            SettingsTabs.SelectedIndex = 1;
     }
 
     private string Res(string key, string fallback) => TryFindResource(key) as string ?? fallback;
+
+    private bool IsShortcutsTabSelected => SettingsTabs?.SelectedIndex == 1;
 
     private void RefreshCategories()
     {
@@ -378,6 +386,144 @@ public partial class SettingsWindow : Window
         RefreshConfiguredGrid();
     }
 
+    // --- GESTION DE L'ONGLET RACCOURCIS ---
+
+    private void RefreshShortcutsGrid()
+    {
+        string filter = ShortcutsFilterBox?.Text.Trim() ?? string.Empty;
+        IEnumerable<WebShortcut> items = _shortcutsService.Shortcuts;
+
+        if (!string.IsNullOrEmpty(filter))
+        {
+            items = items.Where(s =>
+                s.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                s.Url.Contains(filter, StringComparison.OrdinalIgnoreCase));
+        }
+
+        ShortcutsGrid.ItemsSource = null;
+        ShortcutsGrid.ItemsSource = items.ToList();
+        UpdateShortcutSelectionButtons();
+    }
+
+    private void UpdateShortcutSelectionButtons()
+    {
+        if (DeleteShortcutBtn is null || SaveShortcutBtn is null)
+            return;
+
+        int count = ShortcutsGrid.SelectedItems.Count;
+        string deleteBase = Res("settings_delete_btn", "Delete");
+        DeleteShortcutBtn.Content = count > 1 ? $"{deleteBase} ({count})" : deleteBase;
+        DeleteShortcutBtn.IsEnabled = count > 0;
+        SaveShortcutBtn.IsEnabled = count == 1;
+    }
+
+    private async Task LoadShortcutsGridIconsAsync()
+    {
+        foreach (WebShortcut sc in _shortcutsService.Shortcuts)
+        {
+            if (sc.Icon is null)
+                sc.Icon = await _shortcutsService.GetPreviewIconAsync(sc);
+        }
+    }
+
+    private void OnShortcutsFilterChanged(object sender, TextChangedEventArgs e) => RefreshShortcutsGrid();
+
+    private void OnShortcutSelected(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateShortcutSelectionButtons();
+
+        if (ShortcutsGrid.SelectedItems.Count != 1 || ShortcutsGrid.SelectedItem is not WebShortcut sc)
+        {
+            ClearShortcutFields();
+            return;
+        }
+
+        ShortcutNameBox.Text = sc.Name;
+        ShortcutUrlBox.Text = sc.Url;
+        ShortcutIconBox.Text = sc.IconPath;
+    }
+
+    private void ClearShortcutFields()
+    {
+        ShortcutNameBox.Clear();
+        ShortcutUrlBox.Clear();
+        ShortcutIconBox.Clear();
+    }
+
+    private async void OnAddShortcutClick(object sender, RoutedEventArgs e)
+    {
+        string name = ShortcutNameBox.Text.Trim();
+        string url = ShortcutService.NormalizeUrl(ShortcutUrlBox.Text);
+        string iconPath = ShortcutIconBox.Text.Trim();
+
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url))
+            return;
+
+        var entry = new WebShortcut
+        {
+            Name = name,
+            Url = url,
+            IconPath = iconPath
+        };
+
+        _shortcutsService.Shortcuts.Add(entry);
+        _shortcutsService.Save();
+
+        ClearShortcutFields();
+        RefreshShortcutsGrid();
+        entry.Icon = await _shortcutsService.GetPreviewIconAsync(entry);
+    }
+
+    private async void OnSaveShortcutEditClick(object sender, RoutedEventArgs e)
+    {
+        if (ShortcutsGrid.SelectedItems.Count != 1 || ShortcutsGrid.SelectedItem is not WebShortcut sc)
+            return;
+
+        string name = ShortcutNameBox.Text.Trim();
+        string url = ShortcutService.NormalizeUrl(ShortcutUrlBox.Text);
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url))
+            return;
+
+        sc.Name = name;
+        sc.Url = url;
+        sc.IconPath = ShortcutIconBox.Text.Trim();
+        sc.Icon = null;
+
+        _shortcutsService.Save();
+        RefreshShortcutsGrid();
+        sc.Icon = await _shortcutsService.GetPreviewIconAsync(sc);
+    }
+
+    private void OnDeleteShortcutClick(object sender, RoutedEventArgs e)
+    {
+        var selected = ShortcutsGrid.SelectedItems.OfType<WebShortcut>().ToList();
+        if (selected.Count == 0)
+            return;
+
+        if (selected.Count > 1)
+        {
+            string confirm = string.Format(
+                Res("settings_shortcut_delete_multi_confirm", "Are you sure you want to delete the {0} selected shortcuts?"),
+                selected.Count);
+            if (MessageBox.Show(this, confirm, Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+        }
+
+        foreach (WebShortcut sc in selected)
+            _shortcutsService.Shortcuts.Remove(sc);
+
+        _shortcutsService.Save();
+        ClearShortcutFields();
+        RefreshShortcutsGrid();
+    }
+
+    private void OnBrowseShortcutIconClick(object sender, RoutedEventArgs e)
+    {
+        string? file = BrowseIconFile();
+        if (file is not null)
+            ShortcutIconBox.Text = file;
+    }
+
     private void OnBrowseNewIconClick(object sender, RoutedEventArgs e)
     {
         string? file = BrowseIconFile();
@@ -401,10 +547,19 @@ public partial class SettingsWindow : Window
         return dlg.ShowDialog() == true ? dlg.FileName : null;
     }
 
-    private void OnImportClick(object sender, RoutedEventArgs e)
+    private async void OnImportClick(object sender, RoutedEventArgs e)
     {
         var dlg = new OpenFileDialog { Filter = "JSON (*.json)|*.json" };
-        if (dlg.ShowDialog() == true)
+        if (dlg.ShowDialog() != true)
+            return;
+
+        if (IsShortcutsTabSelected)
+        {
+            _shortcutsService.ImportFrom(dlg.FileName);
+            RefreshShortcutsGrid();
+            await LoadShortcutsGridIconsAsync();
+        }
+        else
         {
             App.Config.ImportFrom(dlg.FileName);
             RefreshCategories();
@@ -414,13 +569,33 @@ public partial class SettingsWindow : Window
 
     private void OnExportClick(object sender, RoutedEventArgs e)
     {
-        var dlg = new SaveFileDialog { Filter = "JSON (*.json)|*.json", FileName = "apps.json" };
-        if (dlg.ShowDialog() == true)
+        var dlg = new SaveFileDialog
+        {
+            Filter = "JSON (*.json)|*.json",
+            FileName = IsShortcutsTabSelected ? "shortcuts.json" : "apps.json"
+        };
+        if (dlg.ShowDialog() != true)
+            return;
+
+        if (IsShortcutsTabSelected)
+            _shortcutsService.ExportTo(dlg.FileName);
+        else
             App.Config.ExportTo(dlg.FileName);
     }
 
     private async void OnRefreshIconsClick(object sender, RoutedEventArgs e)
     {
+        if (IsShortcutsTabSelected)
+        {
+            foreach (WebShortcut sc in _shortcutsService.Shortcuts)
+            {
+                sc.Icon = null;
+                sc.Icon = await _shortcutsService.GetPreviewIconAsync(sc);
+            }
+            RefreshShortcutsGrid();
+            return;
+        }
+
         _icons.ClearCache();
         foreach (AppEntry app in App.Config.Apps)
         {
@@ -433,6 +608,7 @@ public partial class SettingsWindow : Window
     private void OnCloseClick(object sender, RoutedEventArgs e)
     {
         App.Config.Save();
+        _shortcutsService.Save();
         Close();
     }
 }

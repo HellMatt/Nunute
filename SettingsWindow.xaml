@@ -4,278 +4,14 @@
         xmlns:local="clr-namespace:Nunute"
         Title="{DynamicResource settings_title}"
         Icon="Assets/app.ico"
-        Width="1060" Height="660"
+        Width="1060" Height="670"
         MinWidth="860" MinHeight="540"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}">
-    <Grid Margin="12">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="10" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <!-- Bloc supérieur : Recherche WinGet & Scan PC -->
-        <GroupBox Grid.Row="0" Header="{DynamicResource settings_search_group}" Padding="8">
-            <DockPanel>
-                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                        <Button x:Name="SearchBtn"
-                                Content="{DynamicResource settings_search_btn}"
-                                Padding="10,4"
-                                Margin="6,0,6,0"
-                                IsDefault="True"
-                                Click="OnSearchClick" />
-                        <Button x:Name="ScanPcBtn"
-                                Content="{DynamicResource settings_scan_btn}"
-                                Padding="10,4"
-                                Click="OnScanPcClick" />
-                    </StackPanel>
-                    <TextBox x:Name="SearchQueryBox"
-                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_winget_search}"
-                             VerticalContentAlignment="Center"
-                             Padding="6,4" />
-                </DockPanel>
-
-                <!-- Barre d'ajout -->
-                <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.1*" />
-                        <ColumnDefinition Width="135" />
-                        <ColumnDefinition Width="1.2*" />
-                        <ColumnDefinition Width="125" />
-                        <ColumnDefinition Width="1.1*" />
-                        <ColumnDefinition Width="1*" />
-                        <ColumnDefinition Width="32" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <TextBox x:Name="NewNameBox"
-                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_app_name}"
-                             Grid.Column="0"
-                             Padding="6,4"
-                             Margin="0,0,6,0"
-                             VerticalContentAlignment="Center" />
-
-                    <ComboBox x:Name="CategoryCombo"
-                              Grid.Column="1"
-                              IsEditable="True"
-                              Padding="4,3"
-                              Margin="0,0,6,0"
-                              VerticalContentAlignment="Center" />
-
-                    <TextBox x:Name="NewWingetIdBox"
-                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_winget_id}"
-                             Grid.Column="2"
-                             Padding="6,4"
-                             Margin="0,0,6,0"
-                             VerticalContentAlignment="Center" />
-
-                    <ComboBox x:Name="NewScopeCombo"
-                              Grid.Column="3"
-                              SelectedIndex="0"
-                              Padding="4,3"
-                              Margin="0,0,6,0"
-                              VerticalContentAlignment="Center">
-                        <ComboBoxItem Tag="" Content="{DynamicResource settings_scope_auto}" />
-                        <ComboBoxItem Tag="machine" Content="{DynamicResource settings_scope_machine}" />
-                        <ComboBoxItem Tag="user" Content="{DynamicResource settings_scope_user}" />
-                    </ComboBox>
-
-                    <TextBox x:Name="NewOverrideBox"
-                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_override_args}"
-                             Grid.Column="4"
-                             Padding="6,4"
-                             Margin="0,0,6,0"
-                             VerticalContentAlignment="Center" />
-
-                    <TextBox x:Name="NewIconPathBox"
-                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_icon_path}"
-                             Grid.Column="5"
-                             Padding="6,4"
-                             Margin="0,0,4,0"
-                             VerticalContentAlignment="Center" />
-
-                    <Button Grid.Column="6"
-                            Content="..."
-                            Padding="0,4"
-                            Margin="0,0,6,0"
-                            Click="OnBrowseNewIconClick" />
-
-                    <Button x:Name="AddAppBtn"
-                            Style="{StaticResource PrimaryAccentButtonStyle}"
-                            Grid.Column="7"
-                            Content="{DynamicResource settings_add_btn}"
-                            Padding="12,4"
-                            FontWeight="SemiBold"
-                            Click="OnAddAppClick" />
-
-                    <Button x:Name="AddSelectedResultsBtn"
-                            Style="{StaticResource PrimaryAccentButtonStyle}"
-                            Grid.Column="8"
-                            Padding="10,4"
-                            Margin="6,0,0,0"
-                            Visibility="Collapsed"
-                            Click="OnAddSelectedResultsClick" />
-                </Grid>
-
-                <DataGrid x:Name="SearchResultsGrid"
-                          AutoGenerateColumns="False"
-                          IsReadOnly="True"
-                          SelectionMode="Extended"
-                          SelectionChanged="OnSearchResultsSelectionChanged"
-                          HeadersVisibility="Column"
-                          GridLinesVisibility="Horizontal"
-                          Background="{DynamicResource CardBgBrush}"
-                          Foreground="{DynamicResource PrimaryTextBrush}"
-                          RowBackground="{DynamicResource CardBgBrush}"
-                          BorderBrush="{DynamicResource CardBorderBrush}">
-                    <DataGrid.Columns>
-                        <DataGridTemplateColumn Width="28">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Image Source="{Binding Icon}" Width="16" Height="16" />
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="{DynamicResource col_name}" Binding="{Binding Name}" Width="1.4*" />
-                        <DataGridTextColumn Header="{DynamicResource col_winget_id}" Binding="{Binding WingetId}" Width="1.5*" />
-                        <DataGridTextColumn Header="{DynamicResource col_version}" Binding="{Binding Version}" Width="90" />
-                        <DataGridTextColumn Header="{DynamicResource col_size}" Binding="{Binding SizeText}" Width="85" />
-                        <DataGridTextColumn Header="{DynamicResource col_source}" Binding="{Binding Source}" Width="75" />
-                    </DataGrid.Columns>
-                </DataGrid>
-            </DockPanel>
-        </GroupBox>
-
-        <!-- Bloc inférieur : Catalogue configuré (apps.json) -->
-        <GroupBox Grid.Row="2" Header="{DynamicResource settings_configured_group}" Padding="8">
-            <DockPanel>
-                <TextBox x:Name="ConfiguredFilterBox"
-                         local:WatermarkHelper.Watermark="{DynamicResource placeholder_configured_filter}"
-                         DockPanel.Dock="Top"
-                         Margin="0,0,0,6"
-                         Padding="6,4"
-                         VerticalContentAlignment="Center"
-                         TextChanged="OnConfiguredFilterChanged" />
-
-                <!-- Barre d'édition complète (avec ID Winget) -->
-                <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.05*" />
-                        <ColumnDefinition Width="130" />
-                        <ColumnDefinition Width="1.2*" />
-                        <ColumnDefinition Width="120" />
-                        <ColumnDefinition Width="1*" />
-                        <ColumnDefinition Width="1*" />
-                        <ColumnDefinition Width="32" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <TextBox x:Name="EditNameBox"
-                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_app_name}"
-                             Grid.Column="0"
-                             Padding="6,4"
-                             Margin="0,0,6,0"
-                             VerticalContentAlignment="Center" />
-
-                    <ComboBox x:Name="SelectedCategoryCombo"
-                              Grid.Column="1"
-                              IsEditable="True"
-                              Padding="4,3"
-                              Margin="0,0,6,0"
-                              VerticalContentAlignment="Center" />
-
-                    <TextBox x:Name="EditWingetIdBox"
-                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_winget_id}"
-                             Grid.Column="2"
-                             Padding="6,4"
-                             Margin="0,0,6,0"
-                             VerticalContentAlignment="Center" />
-
-                    <ComboBox x:Name="EditScopeCombo"
-                              Grid.Column="3"
-                              SelectedIndex="0"
-                              Padding="4,3"
-                              Margin="0,0,6,0"
-                              VerticalContentAlignment="Center">
-                        <ComboBoxItem Tag="" Content="{DynamicResource settings_scope_auto}" />
-                        <ComboBoxItem Tag="machine" Content="{DynamicResource settings_scope_machine}" />
-                        <ComboBoxItem Tag="user" Content="{DynamicResource settings_scope_user}" />
-                    </ComboBox>
-
-                    <TextBox x:Name="EditOverrideBox"
-                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_override_args}"
-                             Grid.Column="4"
-                             Padding="6,4"
-                             Margin="0,0,6,0"
-                             VerticalContentAlignment="Center" />
-
-                    <TextBox x:Name="EditIconPathBox"
-                             local:WatermarkHelper.Watermark="{DynamicResource placeholder_icon_path}"
-                             Grid.Column="5"
-                             Padding="6,4"
-                             Margin="0,0,4,0"
-                             VerticalContentAlignment="Center" />
-
-                    <Button Grid.Column="6"
-                            Content="..."
-                            Padding="0,4"
-                            Margin="0,0,6,0"
-                            Click="OnBrowseEditIconClick" />
-
-                    <Button x:Name="SaveEditBtn"
-                            Grid.Column="7"
-                            Content="{DynamicResource settings_save_btn}"
-                            Padding="10,4"
-                            Margin="0,0,6,0"
-                            Click="OnSaveEditClick" />
-
-                    <Button x:Name="DeleteAppBtn"
-                            Grid.Column="8"
-                            Content="{DynamicResource settings_delete_btn}"
-                            Padding="10,4"
-                            Click="OnDeleteAppClick" />
-                </Grid>
-
-                <DataGrid x:Name="ConfiguredAppsGrid"
-                          AutoGenerateColumns="False"
-                          SelectionMode="Extended"
-                          HeadersVisibility="Column"
-                          GridLinesVisibility="Horizontal"
-                          CanUserAddRows="False"
-                          Background="{DynamicResource CardBgBrush}"
-                          Foreground="{DynamicResource PrimaryTextBrush}"
-                          RowBackground="{DynamicResource CardBgBrush}"
-                          BorderBrush="{DynamicResource CardBorderBrush}"
-                          SelectionChanged="OnConfiguredAppSelected">
-                    <DataGrid.Columns>
-                        <DataGridTemplateColumn Width="28">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Image Source="{Binding Icon}" Width="16" Height="16" />
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="{DynamicResource col_name}" Binding="{Binding Name}" IsReadOnly="True" Width="1.2*" />
-                        <DataGridTextColumn Header="{DynamicResource col_category}" Binding="{Binding Category}" IsReadOnly="True" Width="105" />
-                        <DataGridTextColumn Header="{DynamicResource col_winget_id}" Binding="{Binding WingetId}" IsReadOnly="True" Width="1.3*" />
-                        <DataGridTextColumn Header="{DynamicResource settings_col_scope}" Binding="{Binding ScopeDisplay}" IsReadOnly="True" Width="75" />
-                        <DataGridTextColumn Header="{DynamicResource settings_col_override}" Binding="{Binding OverrideArgs}" IsReadOnly="True" Width="115" />
-                        <DataGridTextColumn Header="{DynamicResource col_size}" Binding="{Binding SizeText}" IsReadOnly="True" Width="75" />
-                        <DataGridTextColumn Header="{DynamicResource col_icon}" Binding="{Binding IconPath}" IsReadOnly="True" Width="1*" />
-                        <DataGridCheckBoxColumn Header="{DynamicResource col_ignore_updates}" Binding="{Binding IgnoreUpdates, UpdateSourceTrigger=PropertyChanged}" Width="65" />
-                    </DataGrid.Columns>
-                </DataGrid>
-            </DockPanel>
-        </GroupBox>
-
+    <DockPanel Margin="12">
         <!-- Barre du bas -->
-        <DockPanel Grid.Row="3" Margin="0,10,0,0">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <Button DockPanel.Dock="Right"
                     Content="{DynamicResource settings_close_btn}"
                     Padding="14,5"
@@ -302,5 +38,381 @@
                        Foreground="{DynamicResource SecondaryTextBrush}"
                        TextTrimming="CharacterEllipsis" />
         </DockPanel>
-    </Grid>
+
+        <TabControl x:Name="SettingsTabs"
+                    Background="{DynamicResource WindowBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}">
+            <!-- ONGLET 1 : APPLICATIONS -->
+            <TabItem Header="{DynamicResource settings_tab_applications}" Padding="12,5">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="10" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Bloc supérieur : Recherche WinGet & Scan PC -->
+                    <GroupBox Grid.Row="0" Header="{DynamicResource settings_search_group}" Padding="8">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                    <Button x:Name="SearchBtn"
+                                            Content="{DynamicResource settings_search_btn}"
+                                            Padding="10,4"
+                                            Margin="6,0,6,0"
+                                            IsDefault="True"
+                                            Click="OnSearchClick" />
+                                    <Button x:Name="ScanPcBtn"
+                                            Content="{DynamicResource settings_scan_btn}"
+                                            Padding="10,4"
+                                            Click="OnScanPcClick" />
+                                </StackPanel>
+                                <TextBox x:Name="SearchQueryBox"
+                                         local:WatermarkHelper.Watermark="{DynamicResource placeholder_winget_search}"
+                                         VerticalContentAlignment="Center"
+                                         Padding="6,4" />
+                            </DockPanel>
+
+                            <!-- Barre d'ajout -->
+                            <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.1*" />
+                                    <ColumnDefinition Width="135" />
+                                    <ColumnDefinition Width="1.2*" />
+                                    <ColumnDefinition Width="125" />
+                                    <ColumnDefinition Width="1.1*" />
+                                    <ColumnDefinition Width="1*" />
+                                    <ColumnDefinition Width="32" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBox x:Name="NewNameBox"
+                                         local:WatermarkHelper.Watermark="{DynamicResource placeholder_app_name}"
+                                         Grid.Column="0"
+                                         Padding="6,4"
+                                         Margin="0,0,6,0"
+                                         VerticalContentAlignment="Center" />
+
+                                <ComboBox x:Name="CategoryCombo"
+                                          Grid.Column="1"
+                                          IsEditable="True"
+                                          Padding="4,3"
+                                          Margin="0,0,6,0"
+                                          VerticalContentAlignment="Center" />
+
+                                <TextBox x:Name="NewWingetIdBox"
+                                         local:WatermarkHelper.Watermark="{DynamicResource placeholder_winget_id}"
+                                         Grid.Column="2"
+                                         Padding="6,4"
+                                         Margin="0,0,6,0"
+                                         VerticalContentAlignment="Center" />
+
+                                <ComboBox x:Name="NewScopeCombo"
+                                          Grid.Column="3"
+                                          SelectedIndex="0"
+                                          Padding="4,3"
+                                          Margin="0,0,6,0"
+                                          VerticalContentAlignment="Center">
+                                    <ComboBoxItem Tag="" Content="{DynamicResource settings_scope_auto}" />
+                                    <ComboBoxItem Tag="machine" Content="{DynamicResource settings_scope_machine}" />
+                                    <ComboBoxItem Tag="user" Content="{DynamicResource settings_scope_user}" />
+                                </ComboBox>
+
+                                <TextBox x:Name="NewOverrideBox"
+                                         local:WatermarkHelper.Watermark="{DynamicResource placeholder_override_args}"
+                                         Grid.Column="4"
+                                         Padding="6,4"
+                                         Margin="0,0,6,0"
+                                         VerticalContentAlignment="Center" />
+
+                                <TextBox x:Name="NewIconPathBox"
+                                         local:WatermarkHelper.Watermark="{DynamicResource placeholder_icon_path}"
+                                         Grid.Column="5"
+                                         Padding="6,4"
+                                         Margin="0,0,4,0"
+                                         VerticalContentAlignment="Center" />
+
+                                <Button Grid.Column="6"
+                                        Content="..."
+                                        Padding="0,4"
+                                        Margin="0,0,6,0"
+                                        Click="OnBrowseNewIconClick" />
+
+                                <Button x:Name="AddAppBtn"
+                                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                                        Grid.Column="7"
+                                        Content="{DynamicResource settings_add_btn}"
+                                        Padding="12,4"
+                                        FontWeight="SemiBold"
+                                        Click="OnAddAppClick" />
+
+                                <Button x:Name="AddSelectedResultsBtn"
+                                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                                        Grid.Column="8"
+                                        Padding="10,4"
+                                        Margin="6,0,0,0"
+                                        Visibility="Collapsed"
+                                        Click="OnAddSelectedResultsClick" />
+                            </Grid>
+
+                            <DataGrid x:Name="SearchResultsGrid"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      SelectionMode="Extended"
+                                      SelectionChanged="OnSearchResultsSelectionChanged"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      Background="{DynamicResource CardBgBrush}"
+                                      Foreground="{DynamicResource PrimaryTextBrush}"
+                                      RowBackground="{DynamicResource CardBgBrush}"
+                                      BorderBrush="{DynamicResource CardBorderBrush}">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Width="28">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Image Source="{Binding Icon}" Width="16" Height="16" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="{DynamicResource col_name}" Binding="{Binding Name}" Width="1.4*" />
+                                    <DataGridTextColumn Header="{DynamicResource col_winget_id}" Binding="{Binding WingetId}" Width="1.5*" />
+                                    <DataGridTextColumn Header="{DynamicResource col_version}" Binding="{Binding Version}" Width="90" />
+                                    <DataGridTextColumn Header="{DynamicResource col_size}" Binding="{Binding SizeText}" Width="85" />
+                                    <DataGridTextColumn Header="{DynamicResource col_source}" Binding="{Binding Source}" Width="75" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </GroupBox>
+
+                    <!-- Bloc inférieur : Catalogue configuré (apps.json) -->
+                    <GroupBox Grid.Row="2" Header="{DynamicResource settings_configured_group}" Padding="8">
+                        <DockPanel>
+                            <TextBox x:Name="ConfiguredFilterBox"
+                                     local:WatermarkHelper.Watermark="{DynamicResource placeholder_configured_filter}"
+                                     DockPanel.Dock="Top"
+                                     Margin="0,0,0,6"
+                                     Padding="6,4"
+                                     VerticalContentAlignment="Center"
+                                     TextChanged="OnConfiguredFilterChanged" />
+
+                            <!-- Barre d'édition complète -->
+                            <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.05*" />
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="1.2*" />
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="1*" />
+                                    <ColumnDefinition Width="1*" />
+                                    <ColumnDefinition Width="32" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBox x:Name="EditNameBox"
+                                         local:WatermarkHelper.Watermark="{DynamicResource placeholder_app_name}"
+                                         Grid.Column="0"
+                                         Padding="6,4"
+                                         Margin="0,0,6,0"
+                                         VerticalContentAlignment="Center" />
+
+                                <ComboBox x:Name="SelectedCategoryCombo"
+                                          Grid.Column="1"
+                                          IsEditable="True"
+                                          Padding="4,3"
+                                          Margin="0,0,6,0"
+                                          VerticalContentAlignment="Center" />
+
+                                <TextBox x:Name="EditWingetIdBox"
+                                         local:WatermarkHelper.Watermark="{DynamicResource placeholder_winget_id}"
+                                         Grid.Column="2"
+                                         Padding="6,4"
+                                         Margin="0,0,6,0"
+                                         VerticalContentAlignment="Center" />
+
+                                <ComboBox x:Name="EditScopeCombo"
+                                          Grid.Column="3"
+                                          SelectedIndex="0"
+                                          Padding="4,3"
+                                          Margin="0,0,6,0"
+                                          VerticalContentAlignment="Center">
+                                    <ComboBoxItem Tag="" Content="{DynamicResource settings_scope_auto}" />
+                                    <ComboBoxItem Tag="machine" Content="{DynamicResource settings_scope_machine}" />
+                                    <ComboBoxItem Tag="user" Content="{DynamicResource settings_scope_user}" />
+                                </ComboBox>
+
+                                <TextBox x:Name="EditOverrideBox"
+                                         local:WatermarkHelper.Watermark="{DynamicResource placeholder_override_args}"
+                                         Grid.Column="4"
+                                         Padding="6,4"
+                                         Margin="0,0,6,0"
+                                         VerticalContentAlignment="Center" />
+
+                                <TextBox x:Name="EditIconPathBox"
+                                         local:WatermarkHelper.Watermark="{DynamicResource placeholder_icon_path}"
+                                         Grid.Column="5"
+                                         Padding="6,4"
+                                         Margin="0,0,4,0"
+                                         VerticalContentAlignment="Center" />
+
+                                <Button Grid.Column="6"
+                                        Content="..."
+                                        Padding="0,4"
+                                        Margin="0,0,6,0"
+                                        Click="OnBrowseEditIconClick" />
+
+                                <Button x:Name="SaveEditBtn"
+                                        Grid.Column="7"
+                                        Content="{DynamicResource settings_save_btn}"
+                                        Padding="10,4"
+                                        Margin="0,0,6,0"
+                                        Click="OnSaveEditClick" />
+
+                                <Button x:Name="DeleteAppBtn"
+                                        Grid.Column="8"
+                                        Content="{DynamicResource settings_delete_btn}"
+                                        Padding="10,4"
+                                        Click="OnDeleteAppClick" />
+                            </Grid>
+
+                            <DataGrid x:Name="ConfiguredAppsGrid"
+                                      AutoGenerateColumns="False"
+                                      SelectionMode="Extended"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      CanUserAddRows="False"
+                                      Background="{DynamicResource CardBgBrush}"
+                                      Foreground="{DynamicResource PrimaryTextBrush}"
+                                      RowBackground="{DynamicResource CardBgBrush}"
+                                      BorderBrush="{DynamicResource CardBorderBrush}"
+                                      SelectionChanged="OnConfiguredAppSelected">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Width="28">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Image Source="{Binding Icon}" Width="16" Height="16" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="{DynamicResource col_name}" Binding="{Binding Name}" IsReadOnly="True" Width="1.2*" />
+                                    <DataGridTextColumn Header="{DynamicResource col_category}" Binding="{Binding Category}" IsReadOnly="True" Width="105" />
+                                    <DataGridTextColumn Header="{DynamicResource col_winget_id}" Binding="{Binding WingetId}" IsReadOnly="True" Width="1.3*" />
+                                    <DataGridTextColumn Header="{DynamicResource settings_col_scope}" Binding="{Binding ScopeDisplay}" IsReadOnly="True" Width="75" />
+                                    <DataGridTextColumn Header="{DynamicResource settings_col_override}" Binding="{Binding OverrideArgs}" IsReadOnly="True" Width="115" />
+                                    <DataGridTextColumn Header="{DynamicResource col_size}" Binding="{Binding SizeText}" IsReadOnly="True" Width="75" />
+                                    <DataGridTextColumn Header="{DynamicResource col_icon}" Binding="{Binding IconPath}" IsReadOnly="True" Width="1*" />
+                                    <DataGridCheckBoxColumn Header="{DynamicResource col_ignore_updates}" Binding="{Binding IgnoreUpdates, UpdateSourceTrigger=PropertyChanged}" Width="65" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </GroupBox>
+                </Grid>
+            </TabItem>
+
+            <!-- ONGLET 2 : RACCOURCIS WEB (URL, Nom, Icône) -->
+            <TabItem Header="{DynamicResource settings_tab_shortcuts}" Padding="12,5">
+                <GroupBox Margin="6" Header="{DynamicResource settings_shortcuts_group}" Padding="8">
+                    <DockPanel>
+                        <TextBox x:Name="ShortcutsFilterBox"
+                                 local:WatermarkHelper.Watermark="{DynamicResource placeholder_shortcuts_filter}"
+                                 DockPanel.Dock="Top"
+                                 Margin="0,0,0,6"
+                                 Padding="6,4"
+                                 VerticalContentAlignment="Center"
+                                 TextChanged="OnShortcutsFilterChanged" />
+
+                        <!-- Barre d'ajout / édition des raccourcis (Nom, URL, Icône) -->
+                        <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="1.6*" />
+                                <ColumnDefinition Width="1.3*" />
+                                <ColumnDefinition Width="32" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBox x:Name="ShortcutNameBox"
+                                     local:WatermarkHelper.Watermark="{DynamicResource placeholder_shortcut_name}"
+                                     Grid.Column="0"
+                                     Padding="6,4"
+                                     Margin="0,0,6,0"
+                                     VerticalContentAlignment="Center" />
+
+                            <TextBox x:Name="ShortcutUrlBox"
+                                     local:WatermarkHelper.Watermark="{DynamicResource placeholder_shortcut_url}"
+                                     Grid.Column="1"
+                                     Padding="6,4"
+                                     Margin="0,0,6,0"
+                                     VerticalContentAlignment="Center" />
+
+                            <TextBox x:Name="ShortcutIconBox"
+                                     local:WatermarkHelper.Watermark="{DynamicResource placeholder_shortcut_icon}"
+                                     Grid.Column="2"
+                                     Padding="6,4"
+                                     Margin="0,0,4,0"
+                                     VerticalContentAlignment="Center" />
+
+                            <Button Grid.Column="3"
+                                    Content="..."
+                                    Padding="0,4"
+                                    Margin="0,0,6,0"
+                                    Click="OnBrowseShortcutIconClick" />
+
+                            <Button x:Name="AddShortcutBtn"
+                                    Style="{StaticResource PrimaryAccentButtonStyle}"
+                                    Grid.Column="4"
+                                    Content="{DynamicResource settings_add_btn}"
+                                    Padding="12,4"
+                                    Margin="0,0,6,0"
+                                    FontWeight="SemiBold"
+                                    Click="OnAddShortcutClick" />
+
+                            <Button x:Name="SaveShortcutBtn"
+                                    Grid.Column="5"
+                                    Content="{DynamicResource settings_save_btn}"
+                                    Padding="10,4"
+                                    Margin="0,0,6,0"
+                                    IsEnabled="False"
+                                    Click="OnSaveShortcutEditClick" />
+
+                            <Button x:Name="DeleteShortcutBtn"
+                                    Grid.Column="6"
+                                    Content="{DynamicResource settings_delete_btn}"
+                                    Padding="10,4"
+                                    IsEnabled="False"
+                                    Click="OnDeleteShortcutClick" />
+                        </Grid>
+
+                        <DataGrid x:Name="ShortcutsGrid"
+                                  AutoGenerateColumns="False"
+                                  SelectionMode="Extended"
+                                  HeadersVisibility="Column"
+                                  GridLinesVisibility="Horizontal"
+                                  CanUserAddRows="False"
+                                  Background="{DynamicResource CardBgBrush}"
+                                  Foreground="{DynamicResource PrimaryTextBrush}"
+                                  RowBackground="{DynamicResource CardBgBrush}"
+                                  BorderBrush="{DynamicResource CardBorderBrush}"
+                                  SelectionChanged="OnShortcutSelected">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="28">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Image Source="{Binding Icon}" Width="16" Height="16" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{DynamicResource col_name}" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="1.1*" />
+                                <DataGridTextColumn Header="{DynamicResource col_url}" Binding="{Binding Url, UpdateSourceTrigger=PropertyChanged}" Width="1.6*" />
+                                <DataGridTextColumn Header="{DynamicResource col_icon}" Binding="{Binding IconPath, UpdateSourceTrigger=PropertyChanged}" Width="1.3*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </GroupBox>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
 </Window>
