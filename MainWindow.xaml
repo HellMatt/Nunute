@@ -386,6 +386,89 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+		
+		<DataTemplate x:Key="AdvancedCategoryCardTemplate">
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="5"
+                    Margin="0,0,0,8"
+                    Padding="8">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <ToggleButton DockPanel.Dock="Right"
+                                      IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                      Content="{Binding ExpandGlyph}"
+                                      Width="22" Height="22"
+                                      Padding="0"
+                                      FontSize="11"
+                                      BorderThickness="0"
+                                      Background="Transparent" />
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <CheckBox IsChecked="{Binding IsGroupChecked, Mode=OneWay}"
+                                      Click="OnAdvancedCategoryCheckBoxClick"
+                                      VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Title}"
+                                       FontWeight="Bold"
+                                       FontSize="13.5"
+                                       VerticalAlignment="Center"
+                                       Cursor="Hand"
+                                       MouseLeftButtonUp="OnAdvancedCategoryTitleClick" />
+                            <TextBlock Text="{Binding CountSummary}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Margin="6,0,0,0"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <ItemsControl ItemsSource="{Binding Tasks}">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ItemsControl.Style>
+
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="18,4,4,4" Background="Transparent">
+                                    <Border DockPanel.Dock="Right"
+                                            Background="#0C4A6E"
+                                            BorderBrush="#0284C7"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="6,1"
+                                            Margin="8,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding BadgeVisibility}">
+                                        <TextBlock Text="{Binding BadgeText}"
+                                                   Foreground="#E0F2FE"
+                                                   FontSize="10"
+                                                   FontWeight="SemiBold" />
+                                    </Border>
+
+                                    <CheckBox IsChecked="{Binding IsChecked}"
+                                              VerticalAlignment="Center"
+                                              HorizontalAlignment="Stretch"
+                                              HorizontalContentAlignment="Stretch"
+                                              VerticalContentAlignment="Center">
+                                        <TextBlock Text="{Binding Title}"
+                                                   TextWrapping="Wrap"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    </CheckBox>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
 
     <DockPanel Margin="12">
@@ -501,25 +584,24 @@
                         </StackPanel>
                     </Button>
 					
-					<Button x:Name="AdvancedBtn"
-                            Style="{StaticResource SquareActionButtonStyle}"
-                            Margin="0,0,6,0"
-                            Click="OnAdvancedMenuClick">
+					<RadioButton x:Name="NavAdvancedBtn"
+                                 GroupName="MainNavView"
+                                 Style="{StaticResource SquareNavTabStyle}"
+                                 Margin="0,0,6,0"
+                                 Checked="OnNavTabChanged">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Path Width="20" Height="20"
                                   Stretch="Uniform"
                                   HorizontalAlignment="Center"
                                   Margin="0,0,0,4"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
                                   Data="M12,16L19.36,10.27L21,9L12,2L3,9L4.63,10.27M12,18.54L4.62,12.81L3,14.07L12,21.07L21,14.07L19.37,12.8L12,18.54Z" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                <TextBlock Text="{DynamicResource advanced_menu_btn}"
-                                           FontSize="11"
-                                           FontWeight="SemiBold" />
-                                <TextBlock Text=" ▾" FontSize="9.5" VerticalAlignment="Center" />
-                            </StackPanel>
+                            <TextBlock Text="{DynamicResource adv_menu_btn}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
                         </StackPanel>
-                    </Button>
+                    </RadioButton>
 
                     <Button x:Name="SettingsBtn"
                             Style="{StaticResource SquareActionButtonStyle}"
@@ -811,6 +893,27 @@
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   Data="M19.36,2.72L20.78,4.14L15.06,9.85C16.13,11.39 16.28,13.24 15.38,14.44L9.06,8.12C10.26,7.22 12.11,7.37 13.65,8.44L19.36,2.72M5.93,17.57C3.92,15.56 2.69,13.16 2.35,10.92L7.23,8.83L14.67,16.27L12.58,21.15C10.34,20.81 7.94,19.58 5.93,17.57Z" />
                             <TextBlock Text="{DynamicResource debloat_apply_btn}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+				
+				<!-- Boutons d'action de l'onglet Avancé -->
+                <StackPanel x:Name="AdvancedBottomActions"
+                            Orientation="Horizontal"
+                            DockPanel.Dock="Right"
+                            Visibility="Collapsed">
+                    <Button x:Name="ApplyAdvancedBtn"
+                            Style="{StaticResource PrimaryAccentButtonStyle}"
+                            Padding="14,6"
+                            IsEnabled="False"
+                            Click="OnApplyAdvancedClick">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,7,0"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M8,5.14V19.14L19,12.14L8,5.14Z" />
+                            <TextBlock Text="{DynamicResource adv_apply_btn}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -1640,6 +1743,67 @@
                         </DockPanel>
                     </Border>
                 </Grid>
+            </DockPanel>
+			
+			<!-- VUE 5 : AVANCÉ (RUNTIMES & MAINTENANCE) -->
+            <DockPanel x:Name="AdvancedView" Visibility="Collapsed">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBox x:Name="AdvancedFilterBox"
+                             local:WatermarkHelper.Watermark="{DynamicResource adv_search_placeholder}"
+                             VerticalContentAlignment="Center"
+                             Padding="7,5,28,5"
+                             TextChanged="OnAdvancedFilterChanged" />
+                    <Button x:Name="ClearAdvancedFilterBtn"
+                            Content="×"
+                            FontSize="14"
+                            FontWeight="Bold"
+                            Width="22"
+                            Height="22"
+                            Padding="0,-2,0,0"
+                            Margin="0,0,4,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            Visibility="Collapsed"
+                            Click="OnClearAdvancedFilterClick" />
+                </Grid>
+
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button Content="{DynamicResource select_all_btn}"
+                            Padding="9,3"
+                            Margin="0,0,6,0"
+                            Click="OnSelectAllAdvancedClick" />
+                    <Button Content="{DynamicResource deselect_all_btn}"
+                            Padding="9,3"
+                            Margin="0,0,10,0"
+                            Click="OnDeselectAllAdvancedClick" />
+                    <Button Content="{DynamicResource collapse_all_btn}"
+                            Padding="9,3"
+                            Margin="0,0,6,0"
+                            Click="OnCollapseAllAdvancedClick" />
+                    <Button Content="{DynamicResource expand_all_btn}"
+                            Padding="9,3"
+                            Click="OnExpandAllAdvancedClick" />
+                </StackPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="AdvancedColumnsGapDef" Width="10" />
+                            <ColumnDefinition x:Name="AdvancedRightColumnDef" Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ItemsControl x:Name="LeftAdvancedGroups"
+                                      Grid.Column="0"
+                                      ItemTemplate="{StaticResource AdvancedCategoryCardTemplate}" />
+
+                        <ItemsControl x:Name="RightAdvancedGroups"
+                                      Grid.Column="2"
+                                      ItemTemplate="{StaticResource AdvancedCategoryCardTemplate}" />
+                    </Grid>
+                </ScrollViewer>
             </DockPanel>
         </Grid>
     </DockPanel>

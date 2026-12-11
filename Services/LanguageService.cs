@@ -387,7 +387,24 @@ public class LanguageService
         ["disk_recycle_confirm"] = "Voulez-vous envoyer cet élément vers la Corbeille Windows ?\n\n{0}\nTaille : {1}",
         ["disk_recycle_done"] = "Élément envoyé vers la Corbeille : {0}",
         ["disk_recycle_failed"] = "Impossible de supprimer cet élément (accès refusé ou fichier en cours d'utilisation).",
-		["sysinfo_lbl_motherboard"] = "Carte mère"
+		["sysinfo_lbl_motherboard"] = "Carte mère",
+		["debloat_task_taskbar_items"] = "Désactiver Vue tâches, Widgets et « Reprendre » dans la barre des tâches",
+        ["debloat_task_taskbar_pins"] = "Ne garder épinglés que Firefox et l'Explorateur Windows dans la barre des tâches",
+        ["adv_menu_btn"] = "Avancé",
+        ["adv_search_placeholder"] = "Filtrer les runtimes ou actions de maintenance...",
+        ["adv_group_runtimes"] = "Runtimes & Prérequis système (WinGet)",
+        ["adv_group_maintenance"] = "Actions post-déploiement & Maintenance",
+        ["adv_apply_btn"] = "Exécuter la sélection",
+        ["adv_selection_count"] = "{0} / {1} action(s) avancée(s) sélectionnée(s)",
+        ["adv_confirm_prompt"] = "Voulez-vous exécuter {0} action(s) avancée(s) sélectionnée(s) ?",
+        ["adv_running_status"] = "Action avancée : {0}...",
+        ["adv_done_status"] = "Actions avancées terminées ({0}/{1} réussie(s)).",
+        ["adv_rt_dotnet8"] = ".NET Desktop Runtime 8 (x64)",
+        ["adv_rt_dotnet9"] = ".NET Desktop Runtime 9 (x64)",
+        ["adv_rt_vcredist64"] = "Microsoft Visual C++ 2015-2022 Redistributable (x64)",
+        ["adv_rt_vcredist86"] = "Microsoft Visual C++ 2015-2022 Redistributable (x86)",
+        ["adv_rt_java21"] = "Eclipse Temurin JRE 21 (Environnement Java)",
+        ["adv_rt_directx"] = "DirectX End-User Runtime"
     };
 
     private static Dictionary<string, string> CreateEnglishEntries() => new()
@@ -684,6 +701,23 @@ public class LanguageService
         ["disk_recycle_confirm"] = "Do you want to move this item to the Windows Recycle Bin?\n\n{0}\nSize: {1}",
         ["disk_recycle_done"] = "Moved to Recycle Bin: {0}",
         ["disk_recycle_failed"] = "Unable to delete this item (access denied or file in use).",
-		["sysinfo_lbl_motherboard"] = "Motherboard"
+		["sysinfo_lbl_motherboard"] = "Motherboard",
+		["debloat_task_taskbar_items"] = "Disable Task View, Widgets, and 'Resume' in the taskbar",
+        ["debloat_task_taskbar_pins"] = "Keep only Firefox and File Explorer pinned to the taskbar",
+        ["adv_menu_btn"] = "Advanced",
+        ["adv_search_placeholder"] = "Filter runtimes or maintenance actions...",
+        ["adv_group_runtimes"] = "System Runtimes & Prerequisites (WinGet)",
+        ["adv_group_maintenance"] = "Post-Deployment & Maintenance Actions",
+        ["adv_apply_btn"] = "Run Selected",
+        ["adv_selection_count"] = "{0} / {1} advanced action(s) selected",
+        ["adv_confirm_prompt"] = "Do you want to run {0} selected advanced action(s)?",
+        ["adv_running_status"] = "Advanced action: {0}...",
+        ["adv_done_status"] = "Advanced actions completed ({0}/{1} succeeded).",
+        ["adv_rt_dotnet8"] = ".NET Desktop Runtime 8 (x64)",
+        ["adv_rt_dotnet9"] = ".NET Desktop Runtime 9 (x64)",
+        ["adv_rt_vcredist64"] = "Microsoft Visual C++ 2015-2022 Redistributable (x64)",
+        ["adv_rt_vcredist86"] = "Microsoft Visual C++ 2015-2022 Redistributable (x86)",
+        ["adv_rt_java21"] = "Eclipse Temurin JRE 21 (Java Runtime)",
+        ["adv_rt_directx"] = "DirectX End-User Runtime"
     };
 }

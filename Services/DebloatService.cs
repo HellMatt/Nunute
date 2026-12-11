@@ -204,12 +204,16 @@ public class DebloatService
             Set-ItemProperty -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -Value 1 -Type DWord
             Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' -Name 'AllowGameDVR' -Force
 
-            # Restaurer Explorateur, menu contextuel Win11, démarrage rapide et alimentation normale
             Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'HideFileExt' -Value 1 -Type DWord
             Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'Hidden' -Value 2 -Type DWord
             Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'LaunchTo' -Force
             Remove-Item -Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}' -Recurse -Force
             Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -Name 'HiberbootEnabled' -Value 1 -Type DWord
+            Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'ShowTaskViewButton' -Value 1 -Type DWord
+            Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'TaskbarDa' -Value 1 -Type DWord
+            Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CrossDeviceResume\Configuration' -Name 'IsResumeAllowed' -Force
+            Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'EnableCrossDeviceResume' -Force
+            Remove-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Name 'NoPinningStoreToTaskbar' -Force
             powercfg.exe /setactive 381b4222-f694-41f0-9685-ff5bb260df2e
 
             Write-Output 'Paramètres système restaurés.'
@@ -762,6 +766,119 @@ public class DebloatService
                     powercfg.exe /change standby-timeout-ac 0
                     powercfg.exe /change hibernate-timeout-ac 0
                     Write-Output 'Mode Performances élevées activé et mise en veille sur secteur désactivée.'
+                    """
+            },
+			new()
+            {
+                Id = "ws_taskbar_clean_items",
+                TitleKey = "debloat_task_taskbar_items",
+                DefaultTitle = "Désactiver Vue tâches, Widgets et « Reprendre » dans la barre des tâches",
+                Category = DebloatCategory.WorkstationTweaks,
+                IncludedInRecommended = true,
+                CheckIsApplied = () =>
+                    ReadDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowTaskViewButton") == 0 &&
+                    ReadDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarDa") == 0 &&
+                    ReadDword(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\CrossDeviceResume\Configuration", "IsResumeAllowed") == 0,
+                PowerShellScript = """
+                    $ErrorActionPreference = 'SilentlyContinue'
+                    $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+                    New-Item -Path $adv -Force | Out-Null
+                    Set-ItemProperty -Path $adv -Name 'ShowTaskViewButton' -Value 0 -Type DWord
+                    Set-ItemProperty -Path $adv -Name 'TaskbarDa' -Value 0 -Type DWord
+
+                    New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -Force | Out-Null
+                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -Name 'AllowNewsAndInterests' -Value 0 -Type DWord
+
+                    $cdr = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CrossDeviceResume\Configuration'
+                    New-Item -Path $cdr -Force | Out-Null
+                    Set-ItemProperty -Path $cdr -Name 'IsResumeAllowed' -Value 0 -Type DWord
+
+                    New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Force | Out-Null
+                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'EnableCrossDeviceResume' -Value 0 -Type DWord
+
+                    Write-Output 'Vue tâches, Widgets et Reprendre désactivés dans la barre des tâches.'
+                    """
+            },
+            new()
+            {
+                Id = "ws_taskbar_pins_firefox_explorer",
+                TitleKey = "debloat_task_taskbar_pins",
+                DefaultTitle = "Ne garder épinglés que Firefox et l'Explorateur Windows dans la barre des tâches",
+                Category = DebloatCategory.WorkstationTweaks,
+                IncludedInRecommended = false,
+                CheckIsApplied = () =>
+                {
+                    try
+                    {
+                        string pinnedDir = Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                            @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+                        if (!Directory.Exists(pinnedDir))
+                            return false;
+
+                        string[] links = Directory.GetFiles(pinnedDir, "*.lnk");
+                        return links.Length > 0 &&
+                               links.Length <= 2 &&
+                               links.All(f =>
+                               {
+                                   string name = Path.GetFileNameWithoutExtension(f);
+                                   return name.Contains("Explorer", StringComparison.OrdinalIgnoreCase) ||
+                                          name.Contains("Explorateur", StringComparison.OrdinalIgnoreCase) ||
+                                          name.Contains("Firefox", StringComparison.OrdinalIgnoreCase);
+                               });
+                    }
+                    catch
+                    {
+                        return false;
+                    }
+                },
+                PowerShellScript = """
+                    $ErrorActionPreference = 'SilentlyContinue'
+                    $shell = New-Object -ComObject Shell.Application
+                    $appsFolder = $shell.Namespace('shell:::{4234d49b-0245-4df3-b780-3893943456e1}')
+
+                    if ($null -ne $appsFolder) {
+                        foreach ($item in @($appsFolder.Items())) {
+                            $isTarget = $item.Name -match '^(Mozilla Firefox|Firefox|File Explorer|Explorateur de fichiers|Explorateur Windows)$'
+                            foreach ($verb in @($item.Verbs())) {
+                                $vName = $verb.Name.Replace('&', '')
+                                if (-not $isTarget -and ($vName -match 'Unpin from taskbar|Désépingler de la barre des tâches')) {
+                                    $verb.DoIt()
+                                }
+                                if ($isTarget -and ($vName -match '^(Pin to taskbar|Épingler à la barre des tâches)$')) {
+                                    $verb.DoIt()
+                                }
+                            }
+                        }
+                    }
+
+                    $pinnedDir = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'
+                    New-Item -ItemType Directory -Path $pinnedDir -Force | Out-Null
+
+                    Get-ChildItem -Path $pinnedDir -Filter '*.lnk' | Where-Object {
+                        $_.BaseName -notmatch 'Explorer|Explorateur|Firefox'
+                    } | ForEach-Object {
+                        Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue
+                    }
+
+                    $ffExe = @(
+                        (Join-Path $env:ProgramFiles 'Mozilla Firefox\firefox.exe'),
+                        (Join-Path ${env:ProgramFiles(x86)} 'Mozilla Firefox\firefox.exe'),
+                        (Join-Path $env:LOCALAPPDATA 'Mozilla Firefox\firefox.exe')
+                    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
+                    if ($ffExe -and @(Get-ChildItem -Path $pinnedDir -Filter '*.lnk' | Where-Object { $_.BaseName -match 'Firefox' }).Count -eq 0) {
+                        $wsh = New-Object -ComObject WScript.Shell
+                        $ffLnk = $wsh.CreateShortcut((Join-Path $pinnedDir 'Firefox.lnk'))
+                        $ffLnk.TargetPath = $ffExe
+                        $ffLnk.WorkingDirectory = (Split-Path $ffExe -Parent)
+                        $ffLnk.Save()
+                    }
+
+                    New-Item -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Force | Out-Null
+                    Set-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Name 'NoPinningStoreToTaskbar' -Value 1 -Type DWord
+
+                    Write-Output 'Barre des tâches configurée : uniquement Firefox et Explorateur Windows épinglés.'
                     """
             }
         };

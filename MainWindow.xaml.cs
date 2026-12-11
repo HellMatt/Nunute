@@ -80,6 +80,12 @@ public partial class MainWindow : Window
 	private readonly DebloatService _debloat = new();
 	private readonly MaintenanceService _maintenance = new();
 	
+	private readonly AdvancedService _advanced = new();
+    private List<AdvancedTaskItem> _allAdvancedTasks = new();
+    private List<AdvancedCategoryGroup> _currentAdvancedGroups = new();
+
+    private bool IsAdvancedTabActive => NavAdvancedBtn?.IsChecked == true;
+	
 	private readonly DiskAnalyzerService _diskAnalyzer = new();
     private CancellationTokenSource? _diskScanCts;
     private DiskScanResult? _lastDiskScan;
@@ -118,6 +124,8 @@ public partial class MainWindow : Window
 		BindDebloatTasks();
         RebuildDebloatGroups();
 		PopulateDiskDriveCombo();
+		BindAdvancedTasks();
+        RebuildAdvancedGroups();
         UpdateFilterCounts();
         StatusText.Text = Res("status_ready");
 
@@ -150,22 +158,26 @@ public partial class MainWindow : Window
 
     private void OnNavTabChanged(object sender, RoutedEventArgs e)
     {
-        if (!IsInitialized || ApplicationsView is null || ShortcutsView is null || DebloatView is null || DiskSpaceView is null)
+        if (!IsInitialized || ApplicationsView is null || ShortcutsView is null || DebloatView is null || DiskSpaceView is null || AdvancedView is null)
             return;
 
         bool showApps = NavApplicationsBtn.IsChecked == true;
         bool showShortcuts = NavShortcutsBtn.IsChecked == true;
         bool showDebloat = NavDebloatBtn.IsChecked == true;
         bool showDiskSpace = NavDiskSpaceBtn.IsChecked == true;
+        bool showAdvanced = NavAdvancedBtn.IsChecked == true;
 
         ApplicationsView.Visibility = showApps ? Visibility.Visible : Visibility.Collapsed;
         ShortcutsView.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
         DebloatView.Visibility = showDebloat ? Visibility.Visible : Visibility.Collapsed;
         DiskSpaceView.Visibility = showDiskSpace ? Visibility.Visible : Visibility.Collapsed;
+        AdvancedView.Visibility = showAdvanced ? Visibility.Visible : Visibility.Collapsed;
 
         AppsBottomActions.Visibility = showApps ? Visibility.Visible : Visibility.Collapsed;
         ShortcutsBottomActions.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
         DebloatBottomActions.Visibility = showDebloat ? Visibility.Visible : Visibility.Collapsed;
+        AdvancedBottomActions.Visibility = showAdvanced ? Visibility.Visible : Visibility.Collapsed;
+
         if (CreateRestorePointCheckBox is not null)
             CreateRestorePointCheckBox.Visibility = showDebloat ? Visibility.Visible : Visibility.Collapsed;
 
@@ -177,6 +189,10 @@ public partial class MainWindow : Window
         else if (showDebloat)
         {
             RefreshDebloatLocalization();
+        }
+        else if (showAdvanced)
+        {
+            RefreshAdvancedLocalization();
         }
         else if (showDiskSpace && DiskDriveCombo.Items.Count == 0)
         {
@@ -818,101 +834,6 @@ public partial class MainWindow : Window
             await ScanAppsAsync();
             _ = LoadSizesAsync();
         }
-    }
-
-    private void OnAdvancedMenuClick(object sender, RoutedEventArgs e)
-    {
-        var menu = new ContextMenu();
-        bool canRun = !_isBusy && _wingetAvailable;
-
-        var allRuntimes = DotNetRuntimes
-            .Concat(VcppRuntimes)
-            .Concat(SystemRedistRuntimes)
-            .Concat(JavaRuntimes)
-            .ToList();
-
-        var installEverythingItem = new MenuItem
-        {
-            Header = string.Format(Res("advanced_install_all"), allRuntimes.Count),
-            FontWeight = FontWeights.Bold,
-            IsEnabled = canRun
-        };
-        installEverythingItem.Click += async (_, _) => await InstallRuntimePackagesAsync(allRuntimes);
-        menu.Items.Add(installEverythingItem);
-        menu.Items.Add(new Separator());
-
-        MenuItem BuildRuntimeSubmenu(string headerKey, IReadOnlyList<RuntimePackageItem> packages)
-        {
-            var parent = new MenuItem
-            {
-                Header = Res(headerKey),
-                IsEnabled = canRun
-            };
-
-            string packFmt = Res("advanced_install_pack");
-            var installAllItem = new MenuItem
-            {
-                Header = string.Format(packFmt, packages.Count),
-                FontWeight = FontWeights.SemiBold
-            };
-            installAllItem.Click += async (_, _) => await InstallRuntimePackagesAsync(packages);
-            parent.Items.Add(installAllItem);
-            parent.Items.Add(new Separator());
-
-            foreach (RuntimePackageItem pkg in packages)
-            {
-                var item = new MenuItem
-                {
-                    Header = pkg.Name,
-                    ToolTip = pkg.WingetId
-                };
-                RuntimePackageItem captured = pkg;
-                item.Click += async (_, _) => await InstallRuntimePackagesAsync(new[] { captured });
-                parent.Items.Add(item);
-            }
-
-            return parent;
-        }
-
-        menu.Items.Add(BuildRuntimeSubmenu("advanced_group_dotnet", DotNetRuntimes));
-        menu.Items.Add(BuildRuntimeSubmenu("advanced_group_vcpp", VcppRuntimes));
-        menu.Items.Add(BuildRuntimeSubmenu("advanced_group_redist", SystemRedistRuntimes));
-        menu.Items.Add(BuildRuntimeSubmenu("advanced_group_java", JavaRuntimes));
-
-		menu.Items.Add(new Separator());
-
-        var postDeployMenu = new MenuItem
-        {
-            Header = Res("adv_postdeploy_header"),
-            IsEnabled = !_isBusy
-        };
-
-        var fullPostDeployItem = new MenuItem
-        {
-            Header = Res("adv_postdeploy_full"),
-            FontWeight = FontWeights.SemiBold
-        };
-        fullPostDeployItem.Click += async (_, _) => await RunMaintenanceAsync(MaintenanceTaskKind.FullPostDeploy);
-        postDeployMenu.Items.Add(fullPostDeployItem);
-        postDeployMenu.Items.Add(new Separator());
-
-        var cleanTempItem = new MenuItem { Header = Res("adv_clean_temp") };
-        cleanTempItem.Click += async (_, _) => await RunMaintenanceAsync(MaintenanceTaskKind.CleanTempFiles);
-        postDeployMenu.Items.Add(cleanTempItem);
-
-        var dismItem = new MenuItem { Header = Res("adv_dism_cleanup") };
-        dismItem.Click += async (_, _) => await RunMaintenanceAsync(MaintenanceTaskKind.DismComponentCleanup);
-        postDeployMenu.Items.Add(dismItem);
-
-        var wuItem = new MenuItem { Header = Res("adv_windows_update") };
-        wuItem.Click += async (_, _) => await RunMaintenanceAsync(MaintenanceTaskKind.WindowsUpdateScan);
-        postDeployMenu.Items.Add(wuItem);
-
-        menu.Items.Add(postDeployMenu);
-
-        AdvancedBtn.ContextMenu = menu;
-        menu.PlacementTarget = AdvancedBtn;
-        menu.IsOpen = true;
     }
 
     private async Task InstallRuntimePackagesAsync(IReadOnlyList<RuntimePackageItem> packages)
@@ -1576,6 +1497,7 @@ public partial class MainWindow : Window
 
         RebuildShortcutsList();
 		RebuildDebloatGroups();
+		RebuildAdvancedGroups();
     }
 
     private void UpdateResetButtonState()
@@ -1603,12 +1525,11 @@ public partial class MainWindow : Window
             _allDebloatTasks.Count(t => t.IsChecked) +
             _allShortcuts.Count(s => s.IsChecked);
 
-        if (ExportPs1Btn is not null)
-        {
-            ExportPs1Btn.Visibility = IsDiskSpaceTabActive ? Visibility.Collapsed : Visibility.Visible;
-            ExportPs1Btn.IsEnabled = !_isBusy && totalExportableItems > 0;
-        }		
-		
+		if (ExportPs1Btn is not null)
+		{
+			ExportPs1Btn.Visibility = (IsDiskSpaceTabActive || IsAdvancedTabActive) ? Visibility.Collapsed : Visibility.Visible;
+			ExportPs1Btn.IsEnabled = !_isBusy && totalExportableItems > 0;
+		}
 
         if (IsShortcutsTabActive)
         {
@@ -1647,6 +1568,19 @@ public partial class MainWindow : Window
                 : string.Empty;
             return;
         }
+		
+		if (IsAdvancedTabActive)
+		{
+			int selectedAdv = _allAdvancedTasks.Count(t => t.IsChecked);
+			SelectionCountText.Text = string.Format(
+				Res("adv_selection_count"),
+				selectedAdv,
+				_allAdvancedTasks.Count);
+
+			if (ApplyAdvancedBtn is not null)
+				ApplyAdvancedBtn.IsEnabled = !_isBusy && selectedAdv > 0;
+			return;
+		}
 
         List<AppEntry> checkedApps = _allApps.Where(a => a.IsChecked).ToList();
         long totalBytes = checkedApps.Where(a => a.SizeBytes is > 0).Sum(a => a.SizeBytes!.Value);
@@ -1976,6 +1910,11 @@ public partial class MainWindow : Window
                 DiskFilterBox.Focus();
                 DiskFilterBox.SelectAll();
             }
+			else if (IsAdvancedTabActive)
+			{
+				AdvancedFilterBox.Focus();
+				AdvancedFilterBox.SelectAll();
+			}
             else
             {
                 FilterBox.Focus();
@@ -1998,6 +1937,11 @@ public partial class MainWindow : Window
             e.Handled = true;
             OnApplyDebloatClick(sender, new RoutedEventArgs());
         }
+		else if (IsAdvancedTabActive && Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Enter && ApplyAdvancedBtn.IsEnabled)
+		{
+			e.Handled = true;
+			OnApplyAdvancedClick(sender, new RoutedEventArgs());
+		}
         else if (!IsShortcutsTabActive && e.Key == Key.Escape && !_isBusy && ResetFiltersBtn.IsEnabled)
         {
             OnResetFiltersClick(sender, e);
@@ -2830,6 +2774,7 @@ public partial class MainWindow : Window
                 RefreshLocalizedSizeTexts();
                 UpdateFilterCounts();
 				RefreshDebloatLocalization();
+				RefreshAdvancedLocalization();
                 UpdateActionButtons();
             };
 
@@ -3182,5 +3127,313 @@ public partial class MainWindow : Window
 
         menu.PlacementTarget = target;
         menu.IsOpen = true;
+    }
+	
+	private void BindAdvancedTasks()
+    {
+        _allAdvancedTasks = _advanced.Tasks.ToList();
+        foreach (AdvancedTaskItem task in _allAdvancedTasks)
+            task.PropertyChanged += OnAdvancedTaskPropertyChanged;
+
+        RefreshAdvancedLocalization();
+    }
+
+    private void RefreshAdvancedLocalization()
+    {
+        foreach (AdvancedTaskItem task in _allAdvancedTasks)
+            task.Title = TryFindResource(task.TitleKey) as string ?? task.DefaultTitle;
+
+        RebuildAdvancedGroups();
+    }
+
+    private void OnAdvancedTaskPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AdvancedTaskItem.IsChecked))
+        {
+            foreach (AdvancedCategoryGroup group in _currentAdvancedGroups)
+                group.RefreshState();
+
+            UpdateActionButtons();
+        }
+    }
+
+    private string GetAdvancedCategoryTitle(AdvancedCategory category) => category switch
+    {
+        AdvancedCategory.RuntimesAndPrereqs => Res("adv_group_runtimes"),
+        AdvancedCategory.PostDeploymentMaintenance => Res("adv_group_maintenance"),
+        _ => category.ToString()
+    };
+
+    private void RebuildAdvancedGroups()
+    {
+        if (LeftAdvancedGroups is null || RightAdvancedGroups is null)
+            return;
+
+        string query = AdvancedFilterBox?.Text.Trim() ?? string.Empty;
+        IEnumerable<AdvancedTaskItem> filtered = _allAdvancedTasks;
+
+        if (!string.IsNullOrEmpty(query))
+        {
+            filtered = filtered.Where(t =>
+                t.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(t.WingetId) && t.WingetId.Contains(query, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        if (ClearAdvancedFilterBtn is not null)
+            ClearAdvancedFilterBtn.Visibility = string.IsNullOrEmpty(AdvancedFilterBox?.Text) ? Visibility.Collapsed : Visibility.Visible;
+
+        var expandedStates = _currentAdvancedGroups.ToDictionary(g => g.Category, g => g.IsExpanded);
+
+        _currentAdvancedGroups = filtered
+            .GroupBy(t => t.Category)
+            .OrderBy(g => (int)g.Key)
+            .Select(g =>
+            {
+                var group = new AdvancedCategoryGroup
+                {
+                    Category = g.Key,
+                    Title = GetAdvancedCategoryTitle(g.Key),
+                    Tasks = g.ToList(),
+                    IsExpanded = !expandedStates.TryGetValue(g.Key, out bool wasExpanded) || wasExpanded
+                };
+                group.RefreshState();
+                return group;
+            })
+            .ToList();
+
+        double width = ActualWidth > 0 ? ActualWidth : Width;
+        bool useTwoColumns = width >= TwoColumnMinWidth && _currentAdvancedGroups.Count > 1;
+
+        if (!useTwoColumns)
+        {
+            AdvancedColumnsGapDef.Width = new GridLength(0);
+            AdvancedRightColumnDef.Width = new GridLength(0);
+            LeftAdvancedGroups.ItemsSource = _currentAdvancedGroups;
+            RightAdvancedGroups.ItemsSource = null;
+            return;
+        }
+
+        AdvancedColumnsGapDef.Width = new GridLength(10);
+        AdvancedRightColumnDef.Width = new GridLength(1, GridUnitType.Star);
+
+        int half = (_currentAdvancedGroups.Count + 1) / 2;
+        LeftAdvancedGroups.ItemsSource = _currentAdvancedGroups.Take(half).ToList();
+        RightAdvancedGroups.ItemsSource = _currentAdvancedGroups.Skip(half).ToList();
+    }
+
+    private void OnAdvancedFilterChanged(object sender, TextChangedEventArgs e) => RebuildAdvancedGroups();
+
+    private void OnClearAdvancedFilterClick(object sender, RoutedEventArgs e)
+    {
+        AdvancedFilterBox.Clear();
+        AdvancedFilterBox.Focus();
+    }
+
+    private void OnAdvancedCategoryCheckBoxClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { DataContext: AdvancedCategoryGroup group })
+            group.ToggleAll();
+    }
+
+    private void OnAdvancedCategoryTitleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: AdvancedCategoryGroup group })
+            group.IsExpanded = !group.IsExpanded;
+    }
+
+    private void OnSelectAllAdvancedClick(object sender, RoutedEventArgs e)
+    {
+        foreach (AdvancedCategoryGroup group in _currentAdvancedGroups)
+        {
+            foreach (AdvancedTaskItem task in group.Tasks)
+                task.IsChecked = true;
+        }
+    }
+
+    private void OnDeselectAllAdvancedClick(object sender, RoutedEventArgs e)
+    {
+        foreach (AdvancedTaskItem task in _allAdvancedTasks)
+            task.IsChecked = false;
+    }
+
+    private void OnCollapseAllAdvancedClick(object sender, RoutedEventArgs e)
+    {
+        foreach (AdvancedCategoryGroup group in _currentAdvancedGroups)
+            group.IsExpanded = false;
+    }
+
+    private void OnExpandAllAdvancedClick(object sender, RoutedEventArgs e)
+    {
+        foreach (AdvancedCategoryGroup group in _currentAdvancedGroups)
+            group.IsExpanded = true;
+    }
+
+    private async void OnApplyAdvancedClick(object sender, RoutedEventArgs e)
+    {
+        List<AdvancedTaskItem> selectedTasks = _allAdvancedTasks.Where(t => t.IsChecked).ToList();
+        if (_isBusy || selectedTasks.Count == 0)
+            return;
+
+        if (selectedTasks.Any(t => t.RequiresAdmin) && !EnsureAdminForMaintenance())
+            return;
+
+        string confirm = string.Format(Res("adv_confirm_prompt"), selectedTasks.Count);
+        if (MessageBox.Show(this, confirm, Res("adv_menu_btn"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        _isBusy = true;
+        _batchCts = new CancellationTokenSource();
+        CancellationToken ct = _batchCts.Token;
+
+        UpdateActionButtons();
+        CancelBatchBtn.Visibility = Visibility.Visible;
+        CancelBatchBtn.IsEnabled = true;
+
+        ActionProgress.Minimum = 0;
+        ActionProgress.Maximum = selectedTasks.Count;
+        ActionProgress.Value = 0;
+        ActionProgress.Visibility = Visibility.Visible;
+        LiveLogDrawer.Visibility = Visibility.Visible;
+        LiveLogIndicator.Visibility = Visibility.Visible;
+
+        int succeeded = 0;
+        bool isAdmin = IsRunningAsAdministrator();
+        void OnOutputLine(string line) => Dispatcher.InvokeAsync(() => AppendLiveLog(line));
+
+        try
+        {
+            foreach (AdvancedTaskItem task in selectedTasks)
+            {
+                if (ct.IsCancellationRequested)
+                    break;
+
+                string title = TryFindResource(task.TitleKey) as string ?? task.DefaultTitle;
+                StatusText.Text = string.Format(Res("adv_running_status"), title);
+                AppendLiveLog($"=== {title} ===");
+
+                var sw = Stopwatch.StartNew();
+                bool ok = false;
+
+                if (!string.IsNullOrWhiteSpace(task.WingetId))
+                {
+                    ok = await InstallAdvancedWingetPackageAsync(task.WingetId, OnOutputLine, ct);
+                }
+                else if (task.MaintenanceKind is MaintenanceTaskKind kind)
+                {
+                    switch (kind)
+                    {
+                        case MaintenanceTaskKind.CleanTempFiles:
+                            ok = await _maintenance.CleanTempFilesAsync(isAdmin, OnOutputLine, ct);
+                            break;
+                        case MaintenanceTaskKind.DismComponentCleanup:
+                            ok = await _maintenance.RunDismComponentCleanupAsync(OnOutputLine, ct);
+                            break;
+                        case MaintenanceTaskKind.WindowsUpdateScan:
+                            _maintenance.TriggerWindowsUpdateScan(OnOutputLine);
+                            ok = true;
+                            break;
+                    }
+                }
+
+                sw.Stop();
+                if (ok)
+                    succeeded++;
+
+                App.History.Add(new HistoryEntry
+                {
+                    Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    Action = "Advanced",
+                    AppName = title,
+                    WingetId = task.WingetId ?? task.Id,
+                    Success = ok,
+                    Duration = $"{sw.Elapsed.TotalSeconds:0.0}s"
+                });
+
+                ActionProgress.Value++;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            App.Logs.Info("[Advanced] Opération annulée par l'utilisateur.");
+        }
+        finally
+        {
+            bool wasCancelled = ct.IsCancellationRequested;
+            _batchCts.Dispose();
+            _batchCts = null;
+
+            _isBusy = false;
+            CancelBatchBtn.Visibility = Visibility.Collapsed;
+            ActionProgress.Visibility = Visibility.Collapsed;
+            LiveLogIndicator.Visibility = Visibility.Collapsed;
+
+            if (_wingetAvailable && selectedTasks.Any(t => !string.IsNullOrWhiteSpace(t.WingetId)))
+                await ScanAppsAsync();
+
+            UpdateActionButtons();
+            StatusText.Text = wasCancelled
+                ? Res("status_cancelled")
+                : string.Format(Res("adv_done_status"), succeeded, selectedTasks.Count);
+        }
+    }
+	
+	private static async Task<bool> InstallAdvancedWingetPackageAsync(
+        string wingetId,
+        Action<string>? onOutputLine,
+        CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = "winget",
+            Arguments = $"install --id \"{wingetId}\" -e --silent --accept-package-agreements --accept-source-agreements",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+
+        using var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
+
+        static bool IsSpinnerFrame(string text) =>
+            text.Length == 1 && (text[0] is '-' or '\\' or '|' or '/');
+
+        process.OutputDataReceived += (_, e) =>
+        {
+            string? line = e.Data?.Trim();
+            if (!string.IsNullOrWhiteSpace(line) && !IsSpinnerFrame(line))
+                onOutputLine?.Invoke(line);
+        };
+        process.ErrorDataReceived += (_, e) =>
+        {
+            string? line = e.Data?.Trim();
+            if (!string.IsNullOrWhiteSpace(line) && !IsSpinnerFrame(line))
+                onOutputLine?.Invoke($"[WARN] {line}");
+        };
+
+        process.Start();
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        try
+        {
+            await process.WaitForExitAsync(ct);
+            // 0 = installé, -1978335189 = aucune mise à jour applicable, -1978335135 = déjà installé
+            return process.ExitCode is 0 or -1978335189 or -1978335135;
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // Ignoré
+            }
+            throw;
+        }
     }
 }
