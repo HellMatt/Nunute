@@ -404,7 +404,9 @@ public class LanguageService
         ["adv_rt_vcredist64"] = "Microsoft Visual C++ 2015-2022 Redistributable (x64)",
         ["adv_rt_vcredist86"] = "Microsoft Visual C++ 2015-2022 Redistributable (x86)",
         ["adv_rt_java21"] = "Eclipse Temurin JRE 21 (Environnement Java)",
-        ["adv_rt_directx"] = "DirectX End-User Runtime"
+        ["adv_rt_directx"] = "DirectX End-User Runtime",
+		["debloat_task_remove_edge"] = "Supprimer complètement Microsoft Edge (hors WebView2)",
+        ["debloat_task_remove_copilot"] = "Supprimer complètement l'application Microsoft Copilot"
     };
 
     private static Dictionary<string, string> CreateEnglishEntries() => new()
@@ -718,6 +720,8 @@ public class LanguageService
         ["adv_rt_vcredist64"] = "Microsoft Visual C++ 2015-2022 Redistributable (x64)",
         ["adv_rt_vcredist86"] = "Microsoft Visual C++ 2015-2022 Redistributable (x86)",
         ["adv_rt_java21"] = "Eclipse Temurin JRE 21 (Java Runtime)",
-        ["adv_rt_directx"] = "DirectX End-User Runtime"
+        ["adv_rt_directx"] = "DirectX End-User Runtime",
+		["debloat_task_remove_edge"] = "Completely remove Microsoft Edge (keeps WebView2)",
+        ["debloat_task_remove_copilot"] = "Completely remove Microsoft Copilot app"
     };
 }

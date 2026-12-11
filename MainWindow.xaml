@@ -36,10 +36,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TileBorder" Property="BorderBrush" Value="#0284C7" />
-                                <Setter Property="Foreground" Value="#FFFFFF" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
+								<Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+								<Setter Property="BorderBrush" Value="#0284C7" />
+								<Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+							</Trigger>
+							<Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="TileBorder" Property="Background" Value="#0284C7" />
                                 <Setter TargetName="TileBorder" Property="BorderBrush" Value="#0369A1" />
                                 <Setter Property="Foreground" Value="#FFFFFF" />
@@ -73,10 +74,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TileBorder" Property="BorderBrush" Value="#0284C7" />
-                                <Setter TargetName="TileBorder" Property="Background" Value="{DynamicResource ControlBgBrush}" />
-                                <Setter Property="Foreground" Value="#FFFFFF" />
-                            </Trigger>
+								<Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+								<Setter Property="BorderBrush" Value="#0284C7" />
+								<Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+							</Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="TileBorder" Property="Opacity" Value="0.85" />
                             </Trigger>

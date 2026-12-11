@@ -2602,23 +2602,25 @@ public partial class MainWindow : Window
             sb.AppendLine("        )");
             sb.AppendLine();
             sb.AppendLine("        $ok = 0; $ko = 0");
-            sb.AppendLine("        foreach ($pkg in $packages) {");
-            sb.AppendLine("            Write-Host \"=== Installation de $($pkg.Name) ($($pkg.Id)) ===\" -ForegroundColor Cyan");
-            sb.AppendLine("            $wingetArgs = @('install', '--id', $pkg.Id, '-e', '--accept-package-agreements', '--accept-source-agreements')");
-            sb.AppendLine("            if (-not $Interactive) { $wingetArgs += '--silent' }");
-            sb.AppendLine("            if (-not [string]::IsNullOrWhiteSpace($pkg.Scope)) { $wingetArgs += @('--scope', $pkg.Scope) }");
-            sb.AppendLine("            if (-not [string]::IsNullOrWhiteSpace($pkg.Override)) { $wingetArgs += @('--override', $pkg.Override) }");
-            sb.AppendLine("            & winget @wingetArgs");
-            sb.AppendLine("            if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189 -or $LASTEXITCODE -eq -1978335135) {");
-            sb.AppendLine("                $ok++");
-            sb.AppendLine("            } else {");
-            sb.AppendLine("                Write-Host \"Échec pour $($pkg.Name) (code $LASTEXITCODE)\" -ForegroundColor Yellow");
-            sb.AppendLine("                $ko++");
-            sb.AppendLine("            }");
-            sb.AppendLine("        }");
-            sb.AppendLine("        Write-Host \"Applications : $ok réussie(s), $ko en échec.\" -ForegroundColor Green");
-            sb.AppendLine("    }");
-            sb.AppendLine("}");
+			sb.AppendLine("        foreach ($pkg in $packages) {");
+			sb.AppendLine("            Write-Host \"=== Installation de $($pkg.Name) ($($pkg.Id)) ===\" -ForegroundColor Cyan");
+			sb.AppendLine("            $baseArgs = @('install', '--id', $pkg.Id, '-e', '--accept-package-agreements', '--accept-source-agreements')");
+			sb.AppendLine("            if (-not $Interactive) { $baseArgs += '--silent' }");
+			sb.AppendLine("            if (-not [string]::IsNullOrWhiteSpace($pkg.Scope)) { $baseArgs += @('--scope', $pkg.Scope) }");
+			sb.AppendLine("            if (-not [string]::IsNullOrWhiteSpace($pkg.Override)) { $baseArgs += @('--override', $pkg.Override) }");
+			sb.AppendLine("            $wingetArgs = $baseArgs + @('--locale', 'fr-FR')");
+			sb.AppendLine("            & winget @wingetArgs");
+			sb.AppendLine("            if ($LASTEXITCODE -eq -1978335216) {");
+			sb.AppendLine("                Write-Host \"Manifeste fr-FR indisponible pour $($pkg.Name), tentative avec la langue par défaut...\" -ForegroundColor DarkGray");
+			sb.AppendLine("                & winget @baseArgs");
+			sb.AppendLine("            }");
+			sb.AppendLine("            if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189 -or $LASTEXITCODE -eq -1978335135) {");
+			sb.AppendLine("                $ok++");
+			sb.AppendLine("            } else {");
+			sb.AppendLine("                Write-Host \"Échec pour $($pkg.Name) (code $LASTEXITCODE)\" -ForegroundColor Yellow");
+			sb.AppendLine("                $ko++");
+			sb.AppendLine("            }");
+			sb.AppendLine("        }");
         }
 
         // --- SECTION 3 : RACCOURCIS BUREAU ---
@@ -3382,10 +3384,29 @@ public partial class MainWindow : Window
         Action<string>? onOutputLine,
         CancellationToken ct)
     {
+        int exitCode = await RunSingleAdvancedWingetAsync(wingetId, includeFrenchLocale: true, onOutputLine, ct);
+
+        if (exitCode == -1978335216 && !ct.IsCancellationRequested)
+        {
+            onOutputLine?.Invoke("[INFO] Aucun manifeste fr-FR dédié, tentative avec la langue par défaut...");
+            exitCode = await RunSingleAdvancedWingetAsync(wingetId, includeFrenchLocale: false, onOutputLine, ct);
+        }
+
+        // 0 = installé, -1978335189 = aucune mise à jour applicable, -1978335135 = déjà installé
+        return exitCode is 0 or -1978335189 or -1978335135;
+    }
+
+    private static async Task<int> RunSingleAdvancedWingetAsync(
+        string wingetId,
+        bool includeFrenchLocale,
+        Action<string>? onOutputLine,
+        CancellationToken ct)
+    {
+        string localeArg = includeFrenchLocale ? " --locale fr-FR" : string.Empty;
         var psi = new ProcessStartInfo
         {
             FileName = "winget",
-            Arguments = $"install --id \"{wingetId}\" -e --silent --accept-package-agreements --accept-source-agreements",
+            Arguments = $"install --id \"{wingetId}\" -e --silent{localeArg} --accept-package-agreements --accept-source-agreements",
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -3419,8 +3440,7 @@ public partial class MainWindow : Window
         try
         {
             await process.WaitForExitAsync(ct);
-            // 0 = installé, -1978335189 = aucune mise à jour applicable, -1978335135 = déjà installé
-            return process.ExitCode is 0 or -1978335189 or -1978335135;
+            return process.ExitCode;
         }
         catch (OperationCanceledException)
         {

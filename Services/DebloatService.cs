@@ -464,6 +464,78 @@ public class DebloatService
                     Write-Output 'OneDrive désinstallé et désactivé.'
                     """
             },
+			new()
+            {
+                Id = "apps_edge",
+                TitleKey = "debloat_task_remove_edge",
+                DefaultTitle = "Supprimer complètement Microsoft Edge (hors WebView2)",
+                Category = DebloatCategory.BloatwareApps,
+                IncludedInRecommended = false,
+                CheckIsApplied = () =>
+                    !File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft", "Edge", "Application", "msedge.exe")) &&
+                    !File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft", "Edge", "Application", "msedge.exe")),
+                PowerShellScript = helper + """
+                    $ErrorActionPreference = 'SilentlyContinue'
+                    Write-Output 'Fermeture de Microsoft Edge...'
+                    Stop-Process -Name 'msedge' -Force
+
+                    $edgeBases = @(
+                        (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application'),
+                        (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application')
+                    )
+
+                    foreach ($base in $edgeBases) {
+                        if (Test-Path $base) {
+                            $setup = Get-ChildItem -Path $base -Filter 'setup.exe' -Recurse |
+                                     Where-Object { $_.FullName -like '*\Installer\setup.exe' } |
+                                     Select-Object -First 1
+                            if ($setup) {
+                                Write-Output "Désinstallation système via $($setup.FullName)..."
+                                Start-Process -FilePath $setup.FullName -ArgumentList '--uninstall --system-level --verbose-logging --force-uninstall' -Wait -NoNewWindow
+                            }
+                        }
+                    }
+
+                    Get-AppxPackage -AllUsers | Where-Object { $_.Name -like '*MicrosoftEdge*' -and $_.Name -notlike '*WebView*' -and -not $_.NonRemovable } | ForEach-Object {
+                        Remove-AppxPackage -Package $_.PackageFullName -AllUsers -ErrorAction SilentlyContinue
+                    }
+
+                    New-Item -Path 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate' -Force | Out-Null
+                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate' -Name 'DoNotUpdateToEdgeWithChromium' -Value 1 -Type DWord
+
+                    Remove-Item -Path (Join-Path $env:PUBLIC 'Desktop\Microsoft Edge.lnk') -Force -ErrorAction SilentlyContinue
+                    Remove-Item -Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Microsoft Edge.lnk') -Force -ErrorAction SilentlyContinue
+                    Write-Output 'Microsoft Edge supprimé.'
+                    """
+            },
+            new()
+            {
+                Id = "apps_copilot_remove",
+                TitleKey = "debloat_task_remove_copilot",
+                DefaultTitle = "Supprimer complètement l'application Microsoft Copilot",
+                Category = DebloatCategory.BloatwareApps,
+                IncludedInRecommended = true,
+                CheckIsApplied = () =>
+                    !AreAnyAppxPrefixesInstalled("Microsoft.Copilot_", "Microsoft.Windows.Ai.Copilot.Provider_") &&
+                    (ReadDword(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot") == 1 ||
+                     ReadDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot") == 1),
+                PowerShellScript = helper + """
+                    $ErrorActionPreference = 'SilentlyContinue'
+                    Write-Output 'Suppression des paquets Microsoft Copilot...'
+                    Remove-BloatPattern '*Microsoft.Copilot*'
+                    Remove-BloatPattern '*Copilot*'
+
+                    New-Item -Path 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' -Force | Out-Null
+                    Set-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' -Name 'TurnOffWindowsCopilot' -Value 1 -Type DWord
+
+                    New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot' -Force | Out-Null
+                    Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot' -Name 'TurnOffWindowsCopilot' -Value 1 -Type DWord
+
+                    New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Force | Out-Null
+                    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'ShowCopilotButton' -Value 0 -Type DWord
+                    Write-Output 'Application Microsoft Copilot supprimée et désactivée.'
+                    """
+            },
 
             // --- 2. TÉLÉMÉTRIE & CONFIDENTIALITÉ ---
             new()

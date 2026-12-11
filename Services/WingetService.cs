@@ -26,6 +26,41 @@ public class WingetService
         string? version = await GetWingetVersionAsync(ct);
         return !string.IsNullOrWhiteSpace(version);
     }
+	
+	private static string BuildInstallArguments(
+        AppEntry app,
+        bool interactive,
+        bool includeFrenchLocale)
+    {
+        var args = new List<string>
+        {
+            "install",
+            "--id", $"\"{app.WingetId}\"",
+            "-e",
+            "--accept-package-agreements",
+            "--accept-source-agreements"
+        };
+
+        if (includeFrenchLocale)
+            args.Add("--locale fr-FR");
+
+        if (!interactive)
+            args.Add("--silent");
+
+        if (!string.IsNullOrWhiteSpace(app.Scope))
+        {
+            args.Add("--scope");
+            args.Add($"\"{app.Scope.Trim()}\"");
+        }
+
+        if (!string.IsNullOrWhiteSpace(app.OverrideArgs))
+        {
+            args.Add("--override");
+            args.Add($"\"{app.OverrideArgs.Trim()}\"");
+        }
+
+        return string.Join(" ", args);
+    }
 
     public async Task<string?> GetWingetVersionAsync(CancellationToken ct = default)
     {
@@ -258,7 +293,7 @@ public class WingetService
         return ParseSearchTable(output);
     }
 
-    public Task<WingetCommandResult> InstallAsync(
+    public async Task<WingetCommandResult> InstallAsync(
         AppEntry app,
         bool silent = true,
         Action<string>? onOutput = null,
@@ -266,12 +301,23 @@ public class WingetService
     {
         string safeId = app.WingetId.Replace("\"", string.Empty).Trim();
         string silentArg = silent ? " --silent" : string.Empty;
-        string args = app.AppendCustomWingetArgs(
+        string baseArgs = app.AppendCustomWingetArgs(
             $"install --id \"{safeId}\" --exact{silentArg} --accept-package-agreements --accept-source-agreements");
-        return RunStreamingCommandAsync(args, onOutput, ct);
+
+        if (baseArgs.Contains("--locale", StringComparison.OrdinalIgnoreCase))
+            return await RunStreamingCommandAsync(baseArgs, onOutput, ct);
+
+        WingetCommandResult result = await RunStreamingCommandAsync($"{baseArgs} --locale fr-FR", onOutput, ct);
+        if (!result.Success && result.ExitCode == -1978335216 && !ct.IsCancellationRequested)
+        {
+            onOutput?.Invoke("[INFO] Aucun manifeste fr-FR dédié, tentative avec la langue par défaut...");
+            result = await RunStreamingCommandAsync(baseArgs, onOutput, ct);
+        }
+
+        return result;
     }
 
-    public Task<WingetCommandResult> InstallAsync(
+    public async Task<WingetCommandResult> InstallAsync(
         string wingetId,
         bool silent = true,
         Action<string>? onOutput = null,
@@ -279,8 +325,16 @@ public class WingetService
     {
         string safeId = wingetId.Replace("\"", string.Empty).Trim();
         string silentArg = silent ? " --silent" : string.Empty;
-        string args = $"install --id \"{safeId}\" --exact{silentArg} --accept-package-agreements --accept-source-agreements";
-        return RunStreamingCommandAsync(args, onOutput, ct);
+        string baseArgs = $"install --id \"{safeId}\" --exact{silentArg} --accept-package-agreements --accept-source-agreements";
+
+        WingetCommandResult result = await RunStreamingCommandAsync($"{baseArgs} --locale fr-FR", onOutput, ct);
+        if (!result.Success && result.ExitCode == -1978335216 && !ct.IsCancellationRequested)
+        {
+            onOutput?.Invoke("[INFO] Aucun manifeste fr-FR dédié, tentative avec la langue par défaut...");
+            result = await RunStreamingCommandAsync(baseArgs, onOutput, ct);
+        }
+
+        return result;
     }
 
     public Task<WingetCommandResult> UpgradeAsync(
