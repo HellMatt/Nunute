@@ -1,0 +1,323 @@
+<Window x:Class="Nunute.FullUninstallerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Nunute"
+        Title="{DynamicResource uninst_window_title}"
+        Width="1100"
+        Height="680"
+        MinWidth="920"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        FontFamily="Segoe UI"
+        FontSize="12.5"
+        Icon="Assets/nunute-icon-256.png">
+
+    <DockPanel Margin="12">
+        <!-- Barre supérieure : Recherche, Filtre composants système & Compteur -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="8"
+                Margin="0,0,0,8">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <CheckBox x:Name="ShowSystemComponentsCheckBox"
+                              Content="{DynamicResource uninst_show_system_chk}"
+                              VerticalAlignment="Center"
+                              Margin="12,0,14,0"
+                              Foreground="{DynamicResource PrimaryTextBrush}"
+                              Click="OnToggleSystemComponentsClick" />
+
+                    <TextBlock x:Name="UninstallerCountText"
+                               VerticalAlignment="Center"
+                               FontWeight="SemiBold"
+                               Foreground="#38BDF8" />
+                </StackPanel>
+
+                <Grid VerticalAlignment="Center">
+                    <TextBox x:Name="UninstallerSearchBox"
+                             local:WatermarkHelper.Watermark="{DynamicResource uninst_search_placeholder}"
+                             VerticalContentAlignment="Center"
+                             Padding="7,4,26,4"
+                             TextChanged="OnSearchTextChanged" />
+                    <Button x:Name="ClearUninstallerSearchBtn"
+                            Content="×"
+                            FontSize="14"
+                            FontWeight="Bold"
+                            Width="20"
+                            Height="20"
+                            Padding="0,-2,0,0"
+                            Margin="0,0,4,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            BorderThickness="0"
+                            Background="Transparent"
+                            Visibility="Collapsed"
+                            Click="OnClearSearchClick" />
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <!-- Barre inférieure : Actions sur le logiciel sélectionné -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button x:Name="UninstallStandardBtn"
+                        Style="{StaticResource DangerButtonStyle}"
+                        Content="{DynamicResource uninstall_btn}"
+                        Padding="14,6"
+                        Margin="0,0,6,0"
+                        IsEnabled="False"
+                        Click="OnUninstallStandardClick" />
+
+                <Button x:Name="UninstallSilentBtn"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource uninst_silent_btn}"
+                        Padding="12,6"
+                        Margin="0,0,6,0"
+                        IsEnabled="False"
+                        Click="OnUninstallSilentClick" />
+
+                <Button x:Name="ScanResidualsBtn"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource uninst_scan_residuals_btn}"
+                        Padding="12,6"
+                        Margin="0,0,6,0"
+                        IsEnabled="False"
+                        Click="OnScanResidualsClick" />
+
+                <Button x:Name="RemoveRegEntryBtn"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource uninst_remove_reg_btn}"
+                        Padding="11,6"
+                        IsEnabled="False"
+                        Click="OnRemoveRegistryEntryClick" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="RefreshUninstallerBtn"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_refresh_btn}"
+                        Padding="12,6"
+                        Margin="0,0,8,0"
+                        Click="OnRefreshClick" />
+
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_close_btn}"
+                        Padding="14,6"
+                        IsCancel="True"
+                        Click="OnCloseClick" />
+            </StackPanel>
+
+            <TextBlock x:Name="UninstallerStatusText"
+                       VerticalAlignment="Center"
+                       Margin="12,0"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <!-- Zone centrale : Tableau des logiciels + Panneau inférieur des résidus détectés -->
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition x:Name="ResidualsRowDef" Height="0" />
+            </Grid.RowDefinitions>
+
+            <!-- Tableau principal des logiciels installés -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="6">
+                <DataGrid x:Name="InstalledAppsGrid"
+                          AutoGenerateColumns="False"
+                          IsReadOnly="True"
+                          HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="{DynamicResource CardBorderBrush}"
+                          Background="Transparent"
+                          Foreground="{DynamicResource PrimaryTextBrush}"
+                          RowBackground="{DynamicResource ControlBgBrush}"
+                          AlternatingRowBackground="{DynamicResource CardBgBrush}"
+                          BorderThickness="0"
+                          RowHeaderWidth="0"
+                          SelectionMode="Single"
+                          SelectionChanged="OnGridSelectionChanged"
+                          MouseDoubleClick="OnGridDoubleClick">
+                    <DataGrid.ColumnHeaderStyle>
+                        <Style TargetType="DataGridColumnHeader">
+                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                            <Setter Property="FontWeight" Value="Bold" />
+                            <Setter Property="FontSize" Value="12" />
+                            <Setter Property="Padding" Value="8,6" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                            <Setter Property="BorderThickness" Value="0,0,1,1" />
+                        </Style>
+                    </DataGrid.ColumnHeaderStyle>
+
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow">
+                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                            <Style.Triggers>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter Property="Background" Value="#0284C7" />
+                                    <Setter Property="Foreground" Value="White" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.RowStyle>
+
+                    <DataGrid.CellStyle>
+                        <Style TargetType="DataGridCell">
+                            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridRow}}" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="Padding" Value="4,3" />
+                            <Style.Triggers>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter Property="Background" Value="#0284C7" />
+                                    <Setter Property="Foreground" Value="White" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.CellStyle>
+
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="{DynamicResource disk_col_name}" Width="1.4*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
+                                        <Image Source="{Binding Icon}"
+                                               Width="16" Height="16"
+                                               Margin="0,0,8,0"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding RegistryKeyPath}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTextColumn Header="{DynamicResource start_col_publisher}"
+                                            Binding="{Binding Publisher}"
+                                            Width="1*" />
+
+                        <DataGridTextColumn Header="Version"
+                                            Binding="{Binding DisplayVersion}"
+                                            Width="115" />
+
+                        <DataGridTextColumn Header="{DynamicResource disk_col_size}"
+                                            Binding="{Binding SizeFormatted}"
+                                            Width="85">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="HorizontalAlignment" Value="Right" />
+                                    <Setter Property="Padding" Value="0,0,6,0" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <DataGridTextColumn Header="{DynamicResource uninst_col_date}"
+                                            Binding="{Binding InstallDateFormatted}"
+                                            Width="95" />
+
+                        <DataGridTextColumn Header="{DynamicResource uninst_col_scope}"
+                                            Binding="{Binding ScopeLabel}"
+                                            Width="90" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <!-- Panneau des dossiers résiduels détectés (masqué tant qu'aucun résidu n'est scanné) -->
+            <Border x:Name="ResidualsPanel"
+                    Grid.Row="1"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="#F59E0B"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="8"
+                    Margin="0,8,0,0"
+                    Visibility="Collapsed">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                            <Button Style="{StaticResource DangerButtonStyle}"
+                                    Content="{DynamicResource uninst_clean_residuals_btn}"
+                                    Padding="11,3"
+                                    Margin="0,0,6,0"
+                                    Click="OnDeleteResidualsClick" />
+                            <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Content="✕"
+                                    Width="26"
+                                    Padding="0,3"
+                                    Click="OnCloseResidualsPanelClick" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="ResidualsHeaderText"
+                                   FontWeight="Bold"
+                                   Foreground="#F59E0B"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <DataGrid x:Name="ResidualsGrid"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="False"
+                              CanUserAddRows="False"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="{DynamicResource CardBorderBrush}"
+                              Background="Transparent"
+                              Foreground="{DynamicResource PrimaryTextBrush}"
+                              RowBackground="{DynamicResource ControlBgBrush}"
+                              AlternatingRowBackground="{DynamicResource CardBgBrush}"
+                              BorderThickness="0"
+                              RowHeaderWidth="0">
+                        <DataGrid.ColumnHeaderStyle>
+                            <Style TargetType="DataGridColumnHeader">
+                                <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Setter Property="FontSize" Value="11.5" />
+                                <Setter Property="Padding" Value="6,4" />
+                            </Style>
+                        </DataGrid.ColumnHeaderStyle>
+
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Width="34">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="{DynamicResource cln_col_category}"
+                                                Binding="{Binding LocationCategory}"
+                                                IsReadOnly="True"
+                                                Width="145" />
+
+                            <DataGridTextColumn Header="{DynamicResource dup_col_folder}"
+                                                Binding="{Binding FullPath}"
+                                                IsReadOnly="True"
+                                                Width="*" />
+
+                            <DataGridTextColumn Header="{DynamicResource disk_col_size}"
+                                                Binding="{Binding SizeFormatted}"
+                                                IsReadOnly="True"
+                                                Width="85" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

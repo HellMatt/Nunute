@@ -1,0 +1,196 @@
+<Window x:Class="Nunute.ReliabilityWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Nunute"
+        Title="{DynamicResource rel_window_title}"
+        Width="1060"
+        Height="660"
+        MinWidth="900"
+        MinHeight="540"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        FontFamily="Segoe UI"
+        FontSize="12.5"
+        Icon="Assets/nunute-icon-256.png">
+
+    <DockPanel Margin="12">
+        <!-- Barre supérieure : Indice de stabilité, Recherche, Filtre catégorie -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="8"
+                Margin="0,0,0,8">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource start_filter_lbl}"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               Margin="10,0,6,0" />
+
+                    <ComboBox x:Name="RelCategoryCombo"
+                              Width="175"
+                              VerticalContentAlignment="Center"
+                              Padding="6,4"
+                              Margin="0,0,12,0"
+                              SelectedIndex="0"
+                              SelectionChanged="OnFilterChanged">
+                        <ComboBoxItem Content="{DynamicResource filter_status_all}" Tag="All" />
+                        <ComboBoxItem Content="{DynamicResource rel_cat_bsod}" Tag="WindowsCrash" />
+                        <ComboBoxItem Content="{DynamicResource rel_cat_app}" Tag="AppCrash" />
+                        <ComboBoxItem Content="{DynamicResource rel_cat_update}" Tag="UpdateFailure" />
+                    </ComboBox>
+
+                    <TextBlock x:Name="StabilityScoreText"
+                               VerticalAlignment="Center"
+                               FontWeight="Bold"
+                               FontSize="13"
+                               Foreground="#22C55E" />
+                </StackPanel>
+
+                <TextBox x:Name="RelSearchBox"
+                         local:WatermarkHelper.Watermark="{DynamicResource rel_search_placeholder}"
+                         VerticalContentAlignment="Center"
+                         Padding="7,4"
+                         TextChanged="OnSearchChanged" />
+            </DockPanel>
+        </Border>
+
+        <!-- Barre inférieure -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button x:Name="OpenMinidumpsBtn"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource rel_open_dumps_btn}"
+                        Padding="12,5"
+                        Margin="0,0,6,0"
+                        Click="OnOpenMinidumpsClick" />
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_copy_btn}"
+                        Padding="12,5"
+                        Click="OnCopyReportClick" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="RefreshRelBtn"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_refresh_btn}"
+                        Padding="12,6"
+                        Margin="0,0,8,0"
+                        Click="OnRefreshClick" />
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_close_btn}"
+                        Padding="14,6"
+                        IsCancel="True"
+                        Click="OnCloseClick" />
+            </StackPanel>
+
+            <TextBlock x:Name="RelStatusText"
+                       VerticalAlignment="Center"
+                       Margin="12,0"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <!-- Tableau des événements de fiabilité -->
+        <Border Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="6">
+            <DataGrid x:Name="ReliabilityGrid"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="{DynamicResource CardBorderBrush}"
+                      Background="Transparent"
+                      Foreground="{DynamicResource PrimaryTextBrush}"
+                      RowBackground="{DynamicResource ControlBgBrush}"
+                      AlternatingRowBackground="{DynamicResource CardBgBrush}"
+                      BorderThickness="0"
+                      RowHeaderWidth="0">
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                        <Setter Property="FontWeight" Value="Bold" />
+                        <Setter Property="FontSize" Value="12" />
+                        <Setter Property="Padding" Value="8,6" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                        <Setter Property="BorderThickness" Value="0,0,1,1" />
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#0284C7" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
+
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridRow}}" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="Padding" Value="4,3" />
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#0284C7" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.CellStyle>
+
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="{DynamicResource uninst_col_date}"
+                                        Binding="{Binding TimeFormatted}"
+                                        Width="125" />
+
+                    <DataGridTemplateColumn Header="{DynamicResource cln_col_category}" Width="125">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding CategoryLabel}"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Margin="4,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{Binding CategoryBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridCell}}" Value="True">
+                                                    <Setter Property="Foreground" Value="White" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="{DynamicResource rel_col_source}"
+                                        Binding="{Binding ProductName}"
+                                        Width="185" />
+
+                    <DataGridTextColumn Header="ID"
+                                        Binding="{Binding EventIdentifier}"
+                                        Width="65" />
+
+                    <DataGridTextColumn Header="{DynamicResource rel_col_details}"
+                                        Binding="{Binding Message}"
+                                        Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+    </DockPanel>
+</Window>

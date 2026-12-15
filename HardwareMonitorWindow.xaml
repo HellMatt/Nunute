@@ -1,0 +1,276 @@
+<Window x:Class="Nunute.HardwareMonitorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Nunute"
+        Title="{DynamicResource hw_window_title}"
+        Width="1040"
+        Height="660"
+        MinWidth="880"
+        MinHeight="540"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        FontFamily="Segoe UI"
+        FontSize="12.5"
+        Icon="Assets/nunute-icon-256.png">
+
+    <DockPanel Margin="12">
+        <!-- Cartes de synthèse en haut (CPU, GPU, Ventilateur max) -->
+        <UniformGrid DockPanel.Dock="Top" Columns="3" Margin="0,0,0,8">
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,8"
+                    Margin="0,0,6,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource hw_card_cpu_temp}"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               FontSize="11.5" />
+                    <TextBlock x:Name="CpuTempSummaryText"
+                               Text="—"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="#38BDF8"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,8"
+                    Margin="3,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource hw_card_gpu_temp}"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               FontSize="11.5" />
+                    <TextBlock x:Name="GpuTempSummaryText"
+                               Text="—"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="#22C55E"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,8"
+                    Margin="6,0,0,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource hw_card_fan_max}"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               FontSize="11.5" />
+                    <TextBlock x:Name="FanMaxSummaryText"
+                               Text="—"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="#F59E0B"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Barre de filtre -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="8"
+                Margin="0,0,0,8">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource start_filter_lbl}"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               Margin="10,0,6,0" />
+
+                    <ComboBox x:Name="SensorTypeFilterCombo"
+                              Width="165"
+                              VerticalContentAlignment="Center"
+                              Padding="6,4"
+                              Margin="0,0,10,0"
+                              SelectedIndex="0"
+                              SelectionChanged="OnFilterChanged">
+                        <ComboBoxItem Content="{DynamicResource filter_status_all}" Tag="All" />
+                        <ComboBoxItem Content="{DynamicResource hw_type_temp}" Tag="°C" />
+                        <ComboBoxItem Content="{DynamicResource hw_type_fan}" Tag="RPM" />
+                        <ComboBoxItem Content="{DynamicResource hw_type_voltage}" Tag="V" />
+                        <ComboBoxItem Content="{DynamicResource hw_type_clock}" Tag="MHz" />
+                        <ComboBoxItem Content="{DynamicResource hw_type_power}" Tag="W" />
+                    </ComboBox>
+
+                    <CheckBox x:Name="AutoRefreshCheckBox"
+                              Content="{DynamicResource hw_auto_refresh_chk}"
+                              IsChecked="True"
+                              VerticalAlignment="Center"
+                              Foreground="{DynamicResource PrimaryTextBrush}"
+                              Click="OnAutoRefreshChanged" />
+                </StackPanel>
+
+                <TextBox x:Name="SensorSearchBox"
+                         local:WatermarkHelper.Watermark="{DynamicResource hw_search_placeholder}"
+                         VerticalContentAlignment="Center"
+                         Padding="7,4"
+                         TextChanged="OnSearchChanged" />
+            </DockPanel>
+        </Border>
+
+        <!-- Barre inférieure -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource hw_reset_minmax_btn}"
+                        Padding="12,5"
+                        Margin="0,0,6,0"
+                        Click="OnResetMinMaxClick" />
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_copy_btn}"
+                        Padding="12,5"
+                        Click="OnCopySensorsClick" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_refresh_btn}"
+                        Padding="12,6"
+                        Margin="0,0,8,0"
+                        Click="OnManualRefreshClick" />
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_close_btn}"
+                        Padding="14,6"
+                        IsCancel="True"
+                        Click="OnCloseClick" />
+            </StackPanel>
+
+            <TextBlock x:Name="SensorsStatusText"
+                       VerticalAlignment="Center"
+                       Margin="12,0"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <!-- Tableau des capteurs -->
+        <Border Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="6">
+            <DataGrid x:Name="SensorsGrid"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="{DynamicResource CardBorderBrush}"
+                      Background="Transparent"
+                      Foreground="{DynamicResource PrimaryTextBrush}"
+                      RowBackground="{DynamicResource ControlBgBrush}"
+                      AlternatingRowBackground="{DynamicResource CardBgBrush}"
+                      BorderThickness="0"
+                      RowHeaderWidth="0">
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                        <Setter Property="FontWeight" Value="Bold" />
+                        <Setter Property="FontSize" Value="12" />
+                        <Setter Property="Padding" Value="8,6" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                        <Setter Property="BorderThickness" Value="0,0,1,1" />
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#0284C7" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
+
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridRow}}" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="Padding" Value="4,3" />
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#0284C7" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.CellStyle>
+
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="{DynamicResource hw_col_component}"
+                                        Binding="{Binding HardwareName}"
+                                        Width="1.2*" />
+                    <DataGridTextColumn Header="{DynamicResource hw_col_sensor}"
+                                        Binding="{Binding SensorName}"
+                                        Width="1.2*" />
+                    <DataGridTextColumn Header="{DynamicResource hw_col_type}"
+                                        Binding="{Binding SensorTypeLabel}"
+                                        Width="115" />
+
+                    <DataGridTemplateColumn Header="{DynamicResource hw_col_current}" Width="110">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding CurrentFormatted}"
+                                           FontFamily="Consolas"
+                                           FontWeight="Bold"
+                                           HorizontalAlignment="Right"
+                                           Padding="0,0,8,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{Binding ValueBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridCell}}" Value="True">
+                                                    <Setter Property="Foreground" Value="White" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="Min"
+                                        Binding="{Binding MinFormatted}"
+                                        Width="100">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="HorizontalAlignment" Value="Right" />
+                                <Setter Property="Padding" Value="0,0,8,0" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Header="Max"
+                                        Binding="{Binding MaxFormatted}"
+                                        Width="100">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="HorizontalAlignment" Value="Right" />
+                                <Setter Property="Padding" Value="0,0,8,0" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+    </DockPanel>
+</Window>

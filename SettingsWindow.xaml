@@ -4,14 +4,14 @@
         xmlns:local="clr-namespace:Nunute"
         Title="{DynamicResource settings_title}"
         Icon="Assets/app.ico"
-        Width="1060" Height="670"
-        MinWidth="860" MinHeight="540"
+        Width="1060" Height="780"
+        MinWidth="860" MinHeight="640"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}">
     <DockPanel Margin="12">
-        <!-- Barre du bas -->
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+        <!-- 1. Barre tout en bas : Importer / Exporter / Actualiser les icônes / Fermer -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <Button DockPanel.Dock="Right"
                     Content="{DynamicResource settings_close_btn}"
                     Padding="14,5"
@@ -39,6 +39,77 @@
                        TextTrimming="CharacterEllipsis" />
         </DockPanel>
 
+        <!-- 2. Carte d'installation locale (empilée juste au-dessus de la barre du bas) -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="12"
+                Margin="0,10,0,0">
+            <StackPanel>
+                <!-- Ligne 1 : Voyant + Titre uniquement -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <Path x:Name="InstallStatusIcon"
+                          Width="16"
+                          Height="16"
+                          Stretch="Uniform"
+                          Fill="#EF4444"
+                          Margin="0,0,8,0"
+                          VerticalAlignment="Center"
+                          Data="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9Z" />
+                    <TextBlock x:Name="InstallSectionTitleText"
+                               Text="{DynamicResource set_install_section_title}"
+                               FontSize="13.5"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Ligne 2 : Description ou chemin d'installation cliquable -->
+                <TextBlock x:Name="InstallSectionDescText"
+                           Text="{DynamicResource set_install_section_desc}"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,8"
+                           MouseLeftButtonUp="OnInstallPathClick" />
+
+                <!-- Ligne 3 : Options d'emplacement + Raccourci + Bouton -->
+                <DockPanel>
+                    <Button x:Name="InstallNunuteOnPcBtn"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource PrimaryAccentButtonStyle}"
+                            Content="{DynamicResource set_install_pc_btn}"
+                            Padding="14,6"
+                            VerticalAlignment="Center"
+                            Click="OnInstallNunuteOnPcClick" />
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <RadioButton x:Name="InstallAppDataRadio"
+                                     GroupName="NunuteInstallTarget"
+                                     IsChecked="True"
+                                     Content="{DynamicResource set_install_appdata_opt}"
+                                     Foreground="{DynamicResource PrimaryTextBrush}"
+                                     Margin="0,0,16,0"
+                                     VerticalAlignment="Center" />
+
+                        <RadioButton x:Name="InstallProgramFilesRadio"
+                                     GroupName="NunuteInstallTarget"
+                                     Content="{DynamicResource set_install_progfiles_opt}"
+                                     Foreground="{DynamicResource PrimaryTextBrush}"
+                                     Margin="0,0,22,0"
+                                     VerticalAlignment="Center" />
+
+                        <CheckBox x:Name="InstallDesktopShortcutCheckBox"
+                                  Content="{DynamicResource set_install_desktop_chk}"
+                                  IsChecked="True"
+                                  VerticalAlignment="Center"
+                                  Foreground="{DynamicResource PrimaryTextBrush}" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 3. Onglets principaux (Applications & Raccourcis Web) -->
         <TabControl x:Name="SettingsTabs"
                     Background="{DynamicResource WindowBgBrush}"
                     BorderBrush="{DynamicResource CardBorderBrush}">

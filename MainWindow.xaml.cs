@@ -119,6 +119,7 @@ public partial class MainWindow : Window
     private bool IsShortcutsTabActive => ShortcutsView?.Visibility == Visibility.Visible;
     private bool IsDebloatTabActive => DebloatView?.Visibility == Visibility.Visible;
     private bool IsToolsTabActive => ToolsView?.Visibility == Visibility.Visible;
+	
 
     public MainWindow()
     {
@@ -1841,21 +1842,6 @@ public partial class MainWindow : Window
             await RunBatchAsync(new List<AppEntry> { app }, uninstall: false, silent: true, showSummaryDialog: true);
     }
 
-    private async void OnContextUninstallAppClick(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy || !_wingetAvailable)
-            return;
-
-        if (sender is not MenuItem { DataContext: AppEntry app })
-            return;
-
-        string confirm = string.Format(Res("confirm_uninstall"), 1);
-        if (MessageBox.Show(this, confirm, Res("uninstall_btn"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
-            return;
-
-        await RunBatchAsync(new List<AppEntry> { app }, uninstall: true, silent: true, showSummaryDialog: true);
-    }
-
     private void OnContextCopyIdClick(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuItem { DataContext: AppEntry app } || string.IsNullOrWhiteSpace(app.WingetId))
@@ -2059,20 +2045,76 @@ public partial class MainWindow : Window
         await RunBatchAsync(targets, uninstall: false, silent: true, showSummaryDialog: true);
     }
 
+    private bool IsFrench =>
+        App.Language.CurrentLanguage.Equals("fr", StringComparison.OrdinalIgnoreCase);
+
     private async void OnUninstallClick(object sender, RoutedEventArgs e)
     {
         List<AppEntry> targets = _allApps
-            .Where(a => a.IsChecked && a.Status is WingetStatus.UpToDate or WingetStatus.UpdateAvailable)
+            .Where(a => a.IsChecked && a.Status.ToString() is "UpToDate" or "UpdateAvailable")
             .ToList();
 
         if (targets.Count == 0 || _isBusy)
             return;
 
-        string confirm = string.Format(Res("confirm_uninstall"), targets.Count);
-        if (MessageBox.Show(this, confirm, Res("uninstall_btn"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        string confirmMsg = IsFrench
+            ? $"Voulez-vous désinstaller les {targets.Count} application(s) sélectionnée(s) ?"
+            : $"Do you want to uninstall the {targets.Count} selected application(s)?";
+
+        if (MessageBox.Show(this, confirmMsg, Res("app_title"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
 
         await RunBatchAsync(targets, uninstall: true, silent: true, showSummaryDialog: true);
+
+        var uninstalledTargets = targets
+            .Where(a => a.Status.ToString() is not ("UpToDate" or "UpdateAvailable"))
+            .Select(a => new UninstalledAppTarget(a.Name))
+            .ToList();
+
+        await PromptResidualsCleanupAfterUninstallAsync(uninstalledTargets);
+    }
+
+    private async void OnContextUninstallAppClick(object sender, RoutedEventArgs e)
+    {
+        AppEntry? app = (sender as MenuItem)?.DataContext as AppEntry
+                        ?? (sender as MenuItem)?.Tag as AppEntry;
+
+        if (_isBusy || app is null)
+            return;
+
+        string confirmMsg = IsFrench
+            ? $"Voulez-vous désinstaller « {app.Name} » ?"
+            : $"Do you want to uninstall '{app.Name}'?";
+
+        if (MessageBox.Show(this, confirmMsg, Res("app_title"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        var targets = new List<AppEntry> { app };
+        await RunBatchAsync(targets, uninstall: true, silent: true, showSummaryDialog: true);
+
+        if (app.Status.ToString() is not ("UpToDate" or "UpdateAvailable"))
+        {
+            await PromptResidualsCleanupAfterUninstallAsync(new[] { new UninstalledAppTarget(app.Name) });
+        }
+    }
+
+    private async Task PromptResidualsCleanupAfterUninstallAsync(IEnumerable<UninstalledAppTarget> uninstalledApps)
+    {
+        var targets = uninstalledApps.ToList();
+        if (targets.Count == 0)
+            return;
+
+        var service = new AppResidualsService();
+        List<ResidualCleanupItem> residuals = await service.ScanForUninstalledAppsAsync(targets, IsFrench);
+        if (residuals.Count == 0)
+            return;
+
+        var win = new ResidualsCleanupWindow(residuals)
+        {
+            Owner = this
+        };
+        if (win.ShowDialog() == true)
+            StatusText.Text = Res("res_main_updated_status");
     }
 
     private void OnCancelBatchClick(object sender, RoutedEventArgs e)
@@ -4148,4 +4190,65 @@ public partial class MainWindow : Window
         };
         win.ShowDialog();
     }
+	
+	private void OnOpenStartupManagerClick(object sender, RoutedEventArgs e)
+    {
+        var win = new StartupManagerWindow
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
+
+    private void OnOpenKeysAndWifiClick(object sender, RoutedEventArgs e)
+    {
+        var win = new KeysAndWifiWindow
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
+	
+	private void OnOpenWindowsRepairClick(object sender, RoutedEventArgs e)
+    {
+        var win = new WindowsRepairWindow
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
+
+    private void OnOpenFullUninstallerClick(object sender, RoutedEventArgs e)
+    {
+        var win = new FullUninstallerWindow
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
+	
+	private void OnOpenHardwareMonitorClick(object sender, RoutedEventArgs e)
+    {
+        var win = new HardwareMonitorWindow { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void OnOpenBatteryPowerClick(object sender, RoutedEventArgs e)
+    {
+        var win = new BatteryPowerWindow { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void OnOpenReliabilityMonitorClick(object sender, RoutedEventArgs e)
+    {
+        var win = new ReliabilityWindow { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void OnOpenServicesAndTasksClick(object sender, RoutedEventArgs e)
+    {
+        var win = new ServicesAndTasksWindow { Owner = this };
+        win.ShowDialog();
+    }
+	
 }

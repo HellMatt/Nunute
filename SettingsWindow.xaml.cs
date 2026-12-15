@@ -16,6 +16,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(bool openShortcutsTab = false)
     {
         InitializeComponent();
+		RefreshLocalInstallState();
         RefreshCategories();
         RefreshConfiguredGrid();
         RefreshShortcutsGrid();
@@ -610,5 +611,190 @@ public partial class SettingsWindow : Window
         App.Config.Save();
         _shortcutsService.Save();
         Close();
+    }
+	
+	private void RefreshLocalInstallState()
+    {
+        if (!IsInitialized)
+            return;
+
+        Nunute.Services.ExistingInstallationInfo info = Nunute.Services.SelfInstallService.DetectExistingInstallation();
+
+        if (info.IsInstalled)
+        {
+            InstallStatusIcon.Fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(34, 197, 94));
+            InstallSectionTitleText.Text = TryFindResource("set_installed_section_title") as string
+                ?? "Nunute est installé sur ce PC";
+
+            string pathFmt = TryFindResource("set_installed_path_fmt") as string
+                ?? "Emplacement d'installation : {0}";
+            InstallSectionDescText.Text = string.Format(pathFmt, info.InstalledExePath);
+            InstallSectionDescText.SetResourceReference(TextBlock.ForegroundProperty, "PrimaryTextBrush");
+            InstallSectionDescText.FontWeight = FontWeights.SemiBold;
+            InstallSectionDescText.Cursor = System.Windows.Input.Cursors.Hand;
+            InstallSectionDescText.ToolTip = TryFindResource("set_open_install_dir_tooltip") as string
+                ?? "Cliquer pour ouvrir le dossier d'installation dans l'Explorateur";
+
+            InstallProgramFilesRadio.IsChecked = info.LocationKind == Nunute.Services.SelfInstallLocationKind.ProgramFiles;
+            InstallAppDataRadio.IsChecked = info.LocationKind == Nunute.Services.SelfInstallLocationKind.AppData;
+
+            InstallAppDataRadio.IsEnabled = false;
+            InstallProgramFilesRadio.IsEnabled = false;
+            InstallDesktopShortcutCheckBox.IsEnabled = false;
+
+            if (TryFindResource("DangerButtonStyle") is Style dangerStyle)
+                InstallNunuteOnPcBtn.Style = dangerStyle;
+
+            InstallNunuteOnPcBtn.Content = TryFindResource("uninstall_btn") as string ?? "Désinstaller";
+        }
+        else
+        {
+            InstallStatusIcon.Fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(239, 68, 68));
+            InstallSectionTitleText.Text = TryFindResource("set_install_section_title") as string
+                ?? "Installer Nunute sur ce PC";
+
+            InstallSectionDescText.SetResourceReference(TextBlock.TextProperty, "set_install_section_desc");
+            InstallSectionDescText.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
+            InstallSectionDescText.FontWeight = FontWeights.Normal;
+            InstallSectionDescText.Cursor = System.Windows.Input.Cursors.Arrow;
+            InstallSectionDescText.ToolTip = null;
+
+            InstallAppDataRadio.IsEnabled = true;
+            InstallProgramFilesRadio.IsEnabled = true;
+            InstallDesktopShortcutCheckBox.IsEnabled = true;
+
+            if (TryFindResource("PrimaryAccentButtonStyle") is Style primaryStyle)
+                InstallNunuteOnPcBtn.Style = primaryStyle;
+
+            InstallNunuteOnPcBtn.Content = TryFindResource("set_install_pc_btn") as string ?? "Installer sur ce PC";
+        }
+    }
+
+    private void OnInstallPathClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        Nunute.Services.ExistingInstallationInfo info = Nunute.Services.SelfInstallService.DetectExistingInstallation();
+        if (!info.IsInstalled || !System.IO.File.Exists(info.InstalledExePath))
+            return;
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                "explorer.exe",
+                $"/select,\"{info.InstalledExePath}\"")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Ignoré
+        }
+    }
+
+    private async void OnInstallNunuteOnPcClick(object sender, RoutedEventArgs e)
+    {
+        Nunute.Services.ExistingInstallationInfo existing = Nunute.Services.SelfInstallService.DetectExistingInstallation();
+        string title = TryFindResource("set_install_section_title") as string ?? "Nunute";
+
+        if (existing.IsInstalled)
+        {
+            string uninstallConfirmFmt = TryFindResource("set_uninstall_confirm_msg") as string
+                ?? "Voulez-vous désinstaller Nunute de :\n{0} ?";
+
+            if (MessageBox.Show(
+                    this,
+                    string.Format(uninstallConfirmFmt, existing.InstalledDir),
+                    title,
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            InstallNunuteOnPcBtn.IsEnabled = false;
+            try
+            {
+                var installer = new Nunute.Services.SelfInstallService();
+                Nunute.Services.SelfInstallResult result = await installer.UninstallNunuteAsync(existing);
+
+                if (!result.Success)
+                {
+                    MessageBox.Show(this, result.ErrorMessage, title, MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+
+                if (result.RequiresAppShutdown)
+                {
+                    string restartMsg = TryFindResource("set_uninstall_shutdown_msg") as string
+                        ?? "Nunute va se fermer pour terminer la suppression de son dossier d'installation.";
+                    MessageBox.Show(this, restartMsg, title, MessageBoxButton.OK, MessageBoxImage.Information);
+                    Application.Current.Shutdown();
+                    return;
+                }
+
+                string uninstalledMsg = TryFindResource("set_uninstall_done_msg") as string
+                    ?? "Nunute a été désinstallé de ce PC.";
+                MessageBox.Show(this, uninstalledMsg, title, MessageBoxButton.OK, MessageBoxImage.Information);
+                RefreshLocalInstallState();
+            }
+            finally
+            {
+                InstallNunuteOnPcBtn.IsEnabled = true;
+            }
+            return;
+        }
+
+        var locationKind = InstallProgramFilesRadio.IsChecked == true
+            ? Nunute.Services.SelfInstallLocationKind.ProgramFiles
+            : Nunute.Services.SelfInstallLocationKind.AppData;
+
+        bool createShortcut = InstallDesktopShortcutCheckBox.IsChecked == true;
+        string targetDir = Nunute.Services.SelfInstallService.GetTargetDirectory(locationKind);
+
+        string confirmFmt = TryFindResource("set_install_confirm_msg") as string
+            ?? "Voulez-vous installer Nunute dans :\n{0} ?";
+
+        if (MessageBox.Show(
+                this,
+                string.Format(confirmFmt, targetDir),
+                title,
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        InstallNunuteOnPcBtn.IsEnabled = false;
+        try
+        {
+            var installer = new Nunute.Services.SelfInstallService();
+            Nunute.Services.SelfInstallResult result = await installer.InstallNunuteAsync(locationKind, createShortcut);
+
+            if (result.Success)
+            {
+                string doneFmt = TryFindResource("set_install_done_msg") as string
+                    ?? "Nunute a été installé avec succès :\n{0}";
+                MessageBox.Show(
+                    this,
+                    string.Format(doneFmt, result.InstalledExePath),
+                    title,
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                RefreshLocalInstallState();
+            }
+            else
+            {
+                MessageBox.Show(
+                    this,
+                    result.ErrorMessage,
+                    title,
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+        finally
+        {
+            InstallNunuteOnPcBtn.IsEnabled = true;
+        }
     }
 }
