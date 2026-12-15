@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Principal;
@@ -81,6 +82,15 @@ public partial class MainWindow : Window
 	private readonly MaintenanceService _maintenance = new();
 	
 	private readonly AdvancedService _advanced = new();
+	
+	private readonly NetworkScannerService _netScanner = new();
+    private readonly ObservableCollection<NetworkDeviceNode> _discoveredDevices = new();
+    private readonly List<NetworkDeviceNode> _favoriteDevices = new();
+    private CancellationTokenSource? _netScanCts;
+    private readonly ManualResetEventSlim _netPauseGate = new(true);
+
+    private bool IsNetworkTabActive => NavNetworkBtn?.IsChecked == true;
+		
     private List<AdvancedTaskItem> _allAdvancedTasks = new();
     private List<AdvancedCategoryGroup> _currentAdvancedGroups = new();
 
@@ -104,10 +114,11 @@ public partial class MainWindow : Window
     private bool _wingetAvailable = true;
     private bool _isBusy;
     private bool _isTwoColumnLayout;
-	private bool IsDebloatTabActive => NavDebloatBtn?.IsChecked == true;
     private int _scanSpinCount;
 
-    private bool IsShortcutsTabActive => NavShortcutsBtn?.IsChecked == true;
+    private bool IsShortcutsTabActive => ShortcutsView?.Visibility == Visibility.Visible;
+    private bool IsDebloatTabActive => DebloatView?.Visibility == Visibility.Visible;
+    private bool IsToolsTabActive => ToolsView?.Visibility == Visibility.Visible;
 
     public MainWindow()
     {
@@ -126,6 +137,7 @@ public partial class MainWindow : Window
 		PopulateDiskDriveCombo();
 		BindAdvancedTasks();
         RebuildAdvancedGroups();
+		InitializeNetworkScanner();
         UpdateFilterCounts();
         StatusText.Text = Res("status_ready");
 
@@ -161,22 +173,23 @@ public partial class MainWindow : Window
         if (!IsInitialized || ApplicationsView is null || ShortcutsView is null || DebloatView is null || DiskSpaceView is null || AdvancedView is null)
             return;
 
-        bool showApps = NavApplicationsBtn.IsChecked == true;
-        bool showShortcuts = NavShortcutsBtn.IsChecked == true;
-        bool showDebloat = NavDebloatBtn.IsChecked == true;
+        bool showApps = NavAppsBtn.IsChecked == true;
+        bool showShortcuts = false;
+        bool showDebloat = false;
         bool showDiskSpace = NavDiskSpaceBtn.IsChecked == true;
         bool showAdvanced = NavAdvancedBtn.IsChecked == true;
+        bool showNetwork = NavNetworkBtn.IsChecked == true;
+        bool showTools = NavToolsBtn.IsChecked == true;
 
         ApplicationsView.Visibility = showApps ? Visibility.Visible : Visibility.Collapsed;
-        ShortcutsView.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
-        DebloatView.Visibility = showDebloat ? Visibility.Visible : Visibility.Collapsed;
+        ShortcutsView.Visibility = Visibility.Collapsed;
+        DebloatView.Visibility = Visibility.Collapsed;
         DiskSpaceView.Visibility = showDiskSpace ? Visibility.Visible : Visibility.Collapsed;
         AdvancedView.Visibility = showAdvanced ? Visibility.Visible : Visibility.Collapsed;
+        NetworkScanView.Visibility = showNetwork ? Visibility.Visible : Visibility.Collapsed;
+        ToolsView.Visibility = showTools ? Visibility.Visible : Visibility.Collapsed;
 
-        AppsBottomActions.Visibility = showApps ? Visibility.Visible : Visibility.Collapsed;
-        ShortcutsBottomActions.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
-        DebloatBottomActions.Visibility = showDebloat ? Visibility.Visible : Visibility.Collapsed;
-        AdvancedBottomActions.Visibility = showAdvanced ? Visibility.Visible : Visibility.Collapsed;
+        UpdateActionButtons();
 
         if (CreateRestorePointCheckBox is not null)
             CreateRestorePointCheckBox.Visibility = showDebloat ? Visibility.Visible : Visibility.Collapsed;
@@ -1524,6 +1537,10 @@ public partial class MainWindow : Window
             _allApps.Count(a => a.IsChecked) +
             _allDebloatTasks.Count(t => t.IsChecked) +
             _allShortcuts.Count(s => s.IsChecked);
+			
+		ExportPs1Btn.Visibility = (IsDiskSpaceTabActive || IsAdvancedTabActive || IsNetworkTabActive || IsToolsTabActive)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
 
 		if (ExportPs1Btn is not null)
 		{
@@ -1581,6 +1598,19 @@ public partial class MainWindow : Window
 				ApplyAdvancedBtn.IsEnabled = !_isBusy && selectedAdv > 0;
 			return;
 		}
+		
+		if (IsNetworkTabActive)
+		{
+			int activeCount = _discoveredDevices.Count;
+			SelectionCountText.Text = $"{activeCount} périphérique(s) détecté(s) — {_favoriteDevices.Count} favori(s)";
+			return;
+		}
+		
+		if (IsToolsTabActive)
+        {
+            SelectionCountText.Text = Res("tools_footer_count");
+            return;
+        }
 
         List<AppEntry> checkedApps = _allApps.Where(a => a.IsChecked).ToList();
         long totalBytes = checkedApps.Where(a => a.SizeBytes is > 0).Sum(a => a.SizeBytes!.Value);
@@ -1915,6 +1945,11 @@ public partial class MainWindow : Window
 				AdvancedFilterBox.Focus();
 				AdvancedFilterBox.SelectAll();
 			}
+			else if (IsNetworkTabActive)
+            {
+                NetworkFilterBox.Focus();
+                NetworkFilterBox.SelectAll();
+            }
             else
             {
                 FilterBox.Focus();
@@ -3455,5 +3490,662 @@ public partial class MainWindow : Window
             }
             throw;
         }
+    }
+	
+	private void InitializeNetworkScanner()
+    {
+        if (NetworkRangeBox is null)
+            return;
+
+        (string subnetRange, _) = _netScanner.DetectLocalRanges();
+        NetworkRangeBox.Text = subnetRange;
+
+        _favoriteDevices.Clear();
+        _favoriteDevices.AddRange(_netScanner.LoadFavorites());
+        RefreshNetworkTreeBinding();
+    }
+
+    private void OnFillLocalSubnetClick(object sender, RoutedEventArgs e)
+    {
+        (string subnetRange, _) = _netScanner.DetectLocalRanges();
+        NetworkRangeBox.Text = subnetRange;
+    }
+
+    private void OnFillClassCRangeClick(object sender, RoutedEventArgs e)
+    {
+        (_, string classCRange) = _netScanner.DetectLocalRanges();
+        NetworkRangeBox.Text = classCRange;
+    }
+
+    private async void OnNetworkRangeBoxKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _netScanCts is null)
+        {
+            e.Handled = true;
+            await StartNetworkScanAsync();
+        }
+    }
+
+    private async void OnStartNetScanClick(object sender, RoutedEventArgs e) =>
+        await StartNetworkScanAsync();
+
+    private void OnStopNetScanClick(object sender, RoutedEventArgs e)
+    {
+        _netPauseGate.Set();
+        _netScanCts?.Cancel();
+    }
+
+    private void OnPauseNetScanClick(object sender, RoutedEventArgs e)
+    {
+        if (_netScanCts is null)
+            return;
+
+        if (_netPauseGate.IsSet)
+        {
+            _netPauseGate.Reset();
+            PauseNetScanBtn.Opacity = 0.65;
+        }
+        else
+        {
+            _netPauseGate.Set();
+            PauseNetScanBtn.Opacity = 1.0;
+        }
+    }
+
+    private async Task StartNetworkScanAsync()
+    {
+        if (_netScanCts is not null)
+            return;
+
+        List<System.Net.IPAddress> targets = _netScanner.ParseIpTargets(NetworkRangeBox.Text);
+        if (targets.Count == 0)
+            return;
+
+        NetResultsSubTab.IsChecked = true;
+        _discoveredDevices.Clear();
+        RefreshNetworkTreeBinding();
+
+        _netPauseGate.Set();
+        _netScanCts = new CancellationTokenSource();
+        CancellationToken ct = _netScanCts.Token;
+
+        StartNetScanBtn.Visibility = Visibility.Collapsed;
+        StopNetScanBtn.Visibility = Visibility.Visible;
+        PauseNetScanBtn.IsEnabled = true;
+        PauseNetScanBtn.Opacity = 1.0;
+        NetworkRangeBox.IsEnabled = false;
+
+        ActionProgress.Minimum = 0;
+        ActionProgress.Maximum = targets.Count;
+        ActionProgress.Value = 0;
+        ActionProgress.IsIndeterminate = false;
+        ActionProgress.Visibility = Visibility.Visible;
+
+        var favLookup = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (NetworkDeviceNode fav in _favoriteDevices)
+        {
+            if (!string.IsNullOrWhiteSpace(fav.IpAddress))
+                favLookup.Add(fav.IpAddress);
+            if (!string.IsNullOrWhiteSpace(fav.MacAddress))
+                favLookup.Add(fav.MacAddress);
+        }
+
+        var progress = new Progress<NetworkScanProgress>(p =>
+        {
+            ActionProgress.Value = p.ScannedCount;
+            StatusText.Text = _netPauseGate.IsSet
+                ? string.Format(Res("net_scanning_status"), p.ScannedCount, p.TotalCount, p.FoundCount)
+                : string.Format(Res("net_paused_status"), p.ScannedCount, p.TotalCount);
+        });
+
+        try
+        {
+            await _netScanner.ScanTargetsAsync(
+                targets,
+                favLookup,
+                _netPauseGate,
+                host => Dispatcher.InvokeAsync(() => InsertDiscoveredDeviceSorted(host)),
+                progress,
+                ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // Arrêt manuel
+        }
+        finally
+        {
+            bool wasCancelled = ct.IsCancellationRequested;
+            _netScanCts.Dispose();
+            _netScanCts = null;
+            _netPauseGate.Set();
+
+            StartNetScanBtn.Visibility = Visibility.Visible;
+            StopNetScanBtn.Visibility = Visibility.Collapsed;
+            PauseNetScanBtn.IsEnabled = false;
+            PauseNetScanBtn.Opacity = 1.0;
+            NetworkRangeBox.IsEnabled = true;
+            ActionProgress.Visibility = Visibility.Collapsed;
+
+            StatusText.Text = wasCancelled
+                ? Res("status_cancelled")
+                : string.Format(Res("net_done_status"), _discoveredDevices.Count, targets.Count);
+            UpdateActionButtons();
+        }
+    }
+
+    private void InsertDiscoveredDeviceSorted(NetworkDeviceNode device)
+    {
+        int insertIndex = 0;
+        while (insertIndex < _discoveredDevices.Count &&
+               _discoveredDevices[insertIndex].IpSortKey < device.IpSortKey)
+        {
+            insertIndex++;
+        }
+        _discoveredDevices.Insert(insertIndex, device);
+
+        // Mettre à jour l'état en ligne des favoris correspondants
+        NetworkDeviceNode? matchingFav = _favoriteDevices.FirstOrDefault(f =>
+            (!string.IsNullOrWhiteSpace(device.MacAddress) && string.Equals(f.MacAddress, device.MacAddress, StringComparison.OrdinalIgnoreCase)) ||
+            string.Equals(f.IpAddress, device.IpAddress, StringComparison.OrdinalIgnoreCase));
+
+        if (matchingFav is not null)
+        {
+            matchingFav.IsOnline = true;
+            matchingFav.HostName = device.HostName;
+            if (!string.IsNullOrWhiteSpace(device.Vendor))
+                matchingFav.Vendor = device.Vendor;
+            if (!string.IsNullOrWhiteSpace(device.MacAddress))
+                matchingFav.MacAddress = device.MacAddress;
+        }
+
+        if (!string.IsNullOrWhiteSpace(NetworkFilterBox?.Text))
+            RefreshNetworkTreeBinding();
+
+        UpdateActionButtons();
+    }
+
+    private void RefreshNetworkTreeBinding()
+    {
+        if (NetworkResultsTree is null)
+            return;
+
+        bool showFavorites = NetFavoritesSubTab?.IsChecked == true;
+        IEnumerable<NetworkDeviceNode> source = showFavorites ? _favoriteDevices : _discoveredDevices;
+
+        string query = NetworkFilterBox?.Text.Trim() ?? string.Empty;
+        if (ClearNetworkFilterBtn is not null)
+            ClearNetworkFilterBtn.Visibility = string.IsNullOrEmpty(NetworkFilterBox?.Text) ? Visibility.Collapsed : Visibility.Visible;
+
+        if (!string.IsNullOrEmpty(query))
+        {
+            source = source.Where(d =>
+                d.HostName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                d.IpAddress.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                d.Vendor.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                d.MacAddress.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+
+        NetworkResultsTree.ItemsSource = showFavorites ? source.ToList() : (string.IsNullOrEmpty(query) ? _discoveredDevices : source.ToList());
+    }
+
+    private void OnNetworkSubTabChanged(object sender, RoutedEventArgs e) =>
+        RefreshNetworkTreeBinding();
+
+    private void OnNetworkFilterChanged(object sender, TextChangedEventArgs e) =>
+        RefreshNetworkTreeBinding();
+
+    private void OnClearNetworkFilterClick(object sender, RoutedEventArgs e)
+    {
+        NetworkFilterBox.Clear();
+        NetworkFilterBox.Focus();
+    }
+
+    private void OnExpandAllNetHostsClick(object sender, RoutedEventArgs e)
+    {
+        foreach (NetworkDeviceNode d in _discoveredDevices)
+            d.IsExpanded = true;
+    }
+
+    private void OnCollapseAllNetHostsClick(object sender, RoutedEventArgs e)
+    {
+        foreach (NetworkDeviceNode d in _discoveredDevices)
+            d.IsExpanded = false;
+    }
+
+    private void OnToggleFavoriteStarClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: NetworkDeviceNode node })
+        {
+            e.Handled = true;
+            ToggleDeviceFavorite(node);
+        }
+    }
+
+    private void ToggleDeviceFavorite(NetworkDeviceNode device)
+    {
+        NetworkDeviceNode? existing = _favoriteDevices.FirstOrDefault(f =>
+            (!string.IsNullOrWhiteSpace(device.MacAddress) && string.Equals(f.MacAddress, device.MacAddress, StringComparison.OrdinalIgnoreCase)) ||
+            string.Equals(f.IpAddress, device.IpAddress, StringComparison.OrdinalIgnoreCase));
+
+        if (existing is not null)
+        {
+            _favoriteDevices.Remove(existing);
+            device.IsFavorite = false;
+        }
+        else
+        {
+            device.IsFavorite = true;
+            _favoriteDevices.Add(new NetworkDeviceNode
+            {
+                IpAddress = device.IpAddress,
+                IpSortKey = device.IpSortKey,
+                HostName = device.HostName,
+                Vendor = device.Vendor,
+                MacAddress = device.MacAddress,
+                IsOnline = device.IsOnline,
+                IsFavorite = true
+            });
+        }
+
+        _netScanner.SaveFavorites(_favoriteDevices);
+        RefreshNetworkTreeBinding();
+        UpdateActionButtons();
+    }
+
+    private void OnNetworkServiceDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount != 2 || sender is not FrameworkElement { Tag: NetworkServiceNode svc })
+            return;
+
+        e.Handled = true;
+        OpenNetworkService(svc);
+    }
+
+    private static void OpenNetworkService(NetworkServiceNode svc)
+    {
+        try
+        {
+            switch (svc.Kind)
+            {
+                case NetworkServiceKind.Http:
+                case NetworkServiceKind.Https:
+                case NetworkServiceKind.Ftp:
+                    Process.Start(new ProcessStartInfo(svc.TargetUriOrPath) { UseShellExecute = true });
+                    break;
+                case NetworkServiceKind.SmbShare:
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{svc.TargetUriOrPath}\"") { UseShellExecute = true });
+                    break;
+                case NetworkServiceKind.Rdp:
+                    Process.Start(new ProcessStartInfo("mstsc.exe", $"/v:{svc.TargetUriOrPath}") { UseShellExecute = true });
+                    break;
+                case NetworkServiceKind.Ssh:
+                    Process.Start(new ProcessStartInfo("cmd.exe", $"/k ssh {svc.TargetUriOrPath}") { UseShellExecute = true });
+                    break;
+            }
+        }
+        catch
+        {
+            // Ignoré
+        }
+    }
+
+    private void OnNetworkDeviceDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount != 2 || sender is not FrameworkElement { Tag: NetworkDeviceNode device })
+            return;
+
+        e.Handled = true;
+        NetworkServiceNode? web = device.Services.FirstOrDefault(s => s.Kind is NetworkServiceKind.Http or NetworkServiceKind.Https);
+        if (web is not null)
+        {
+            OpenNetworkService(web);
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $@"\\{device.IpAddress}") { UseShellExecute = true });
+        }
+        catch
+        {
+            // Ignoré
+        }
+    }
+
+    private void OnNetworkDeviceRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: NetworkDeviceNode device })
+            return;
+
+        e.Handled = true;
+        device.IsSelected = true;
+
+        var menu = new ContextMenu();
+
+        foreach (NetworkServiceNode svc in device.Services.Where(s => s.Kind is NetworkServiceKind.Http or NetworkServiceKind.Https))
+        {
+            var webItem = new MenuItem { Header = string.Format(Res("net_ctx_open_http"), svc.TargetUriOrPath) };
+            webItem.Click += (_, _) => OpenNetworkService(svc);
+            menu.Items.Add(webItem);
+        }
+
+        var sharesItem = new MenuItem { Header = string.Format(Res("net_ctx_open_shares"), device.IpAddress) };
+        sharesItem.Click += (_, _) =>
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $@"\\{device.IpAddress}") { UseShellExecute = true });
+            }
+            catch { }
+        };
+        menu.Items.Add(sharesItem);
+
+        var rdpItem = new MenuItem { Header = Res("net_ctx_rdp") };
+        rdpItem.Click += (_, _) =>
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("mstsc.exe", $"/v:{device.IpAddress}") { UseShellExecute = true });
+            }
+            catch { }
+        };
+        menu.Items.Add(rdpItem);
+
+        var sshItem = new MenuItem { Header = Res("net_ctx_ssh") };
+        sshItem.Click += (_, _) =>
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("cmd.exe", $"/k ssh {device.IpAddress}") { UseShellExecute = true });
+            }
+            catch { }
+        };
+        menu.Items.Add(sshItem);
+
+        if (!string.IsNullOrWhiteSpace(device.MacAddress))
+        {
+            menu.Items.Add(new Separator());
+            var wolItem = new MenuItem { Header = Res("net_ctx_wol") };
+            wolItem.Click += async (_, _) =>
+            {
+                await NetworkScannerService.SendWakeOnLanAsync(device.MacAddress);
+                StatusText.Text = string.Format(Res("net_wol_sent"), device.HostName, device.MacAddress);
+            };
+            menu.Items.Add(wolItem);
+        }
+
+        menu.Items.Add(new Separator());
+
+        var copyIpItem = new MenuItem { Header = Res("net_ctx_copy_ip") };
+        copyIpItem.Click += (_, _) => Clipboard.SetText(device.IpAddress);
+        menu.Items.Add(copyIpItem);
+
+        if (!string.IsNullOrWhiteSpace(device.MacAddress))
+        {
+            var copyMacItem = new MenuItem { Header = Res("net_ctx_copy_mac") };
+            copyMacItem.Click += (_, _) => Clipboard.SetText(device.MacAddress);
+            menu.Items.Add(copyMacItem);
+        }
+
+        var favItem = new MenuItem { Header = Res("net_ctx_toggle_fav") };
+        favItem.Click += (_, _) => ToggleDeviceFavorite(device);
+        menu.Items.Add(favItem);
+
+        menu.PlacementTarget = sender as UIElement;
+        menu.IsOpen = true;
+    }
+	
+	private void OnNetworkTreeSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (e.NewValue is NetworkDeviceNode device)
+        {
+            PortTestIpBox.Text = device.IpAddress;
+        }
+        else if (e.NewValue is NetworkServiceNode svc)
+        {
+            NetworkDeviceNode? owner = _discoveredDevices.FirstOrDefault(d => d.Services.Contains(svc))
+                                       ?? _favoriteDevices.FirstOrDefault(d => d.Services.Contains(svc));
+            if (owner is not null)
+                PortTestIpBox.Text = owner.IpAddress;
+        }
+    }
+
+    private async void OnPortTestNumberBoxKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await ExecuteSinglePortTestAsync();
+        }
+    }
+
+    private async void OnTestSinglePortClick(object sender, RoutedEventArgs e) =>
+        await ExecuteSinglePortTestAsync();
+
+    private async Task ExecuteSinglePortTestAsync()
+    {
+        string targetIp = PortTestIpBox.Text.Trim();
+        if (!System.Net.IPAddress.TryParse(targetIp, out _) ||
+            !int.TryParse(PortTestNumberBox.Text.Trim(), out int port) ||
+            port is < 1 or > 65535)
+        {
+            ShowPortResultBadge(Res("net_invalid_ip_or_port"), isSuccess: false);
+            return;
+        }
+
+        TestSinglePortBtn.IsEnabled = false;
+        ListOpenPortsBtn.IsEnabled = false;
+        try
+        {
+            (bool isOpen, long ms, string serviceLabel) = await _netScanner.TestSinglePortAsync(targetIp, port);
+            if (isOpen)
+            {
+                string svcName = NetworkScannerService.GetWellKnownPortName(port);
+                string msg = string.Format(Res("net_port_open_result"), port, svcName, ms);
+                ShowPortResultBadge(msg, isSuccess: true);
+                StatusText.Text = $"{targetIp} — {msg}";
+
+                NetworkDeviceNode? host = _discoveredDevices.FirstOrDefault(d =>
+                    string.Equals(d.IpAddress, targetIp, StringComparison.OrdinalIgnoreCase));
+                if (host is not null)
+                {
+                    if (!host.Services.Any(s => s.Port == port))
+                    {
+                        host.Services.Add(new NetworkServiceNode
+                        {
+                            Kind = port switch
+                            {
+                                80 or 8000 or 8080 or 5000 => NetworkServiceKind.Http,
+                                443 or 8443 or 5001 => NetworkServiceKind.Https,
+                                21 => NetworkServiceKind.Ftp,
+                                3389 => NetworkServiceKind.Rdp,
+                                22 => NetworkServiceKind.Ssh,
+                                _ => NetworkServiceKind.TcpPort
+                            },
+                            Port = port,
+                            TargetUriOrPath = port switch
+                            {
+                                80 => $"http://{targetIp}/",
+                                443 => $"https://{targetIp}/",
+                                8000 or 8080 or 5000 => $"http://{targetIp}:{port}/",
+                                8443 or 5001 => $"https://{targetIp}:{port}/",
+                                21 => $"ftp://{targetIp}/",
+                                _ => targetIp
+                            },
+                            DisplayText = serviceLabel
+                        });
+                    }
+                    host.IsExpanded = true;
+                }
+            }
+            else
+            {
+                string msg = string.Format(Res("net_port_closed_result"), port);
+                ShowPortResultBadge(msg, isSuccess: false);
+                StatusText.Text = $"{targetIp} — {msg}";
+            }
+        }
+        finally
+        {
+            TestSinglePortBtn.IsEnabled = true;
+            ListOpenPortsBtn.IsEnabled = true;
+        }
+    }
+
+    private async void OnListOpenPortsClick(object sender, RoutedEventArgs e)
+    {
+        string targetIp = PortTestIpBox.Text.Trim();
+        if (!System.Net.IPAddress.TryParse(targetIp, out _))
+        {
+            ShowPortResultBadge(Res("net_invalid_ip_or_port"), isSuccess: false);
+            return;
+        }
+
+        ListOpenPortsBtn.IsEnabled = false;
+        TestSinglePortBtn.IsEnabled = false;
+        ActionProgress.IsIndeterminate = true;
+        ActionProgress.Visibility = Visibility.Visible;
+        StatusText.Text = string.Format(Res("net_scanning_ports_status"), targetIp);
+
+        try
+        {
+            List<NetworkServiceNode> openPorts = await _netScanner.ScanCommonPortsAsync(targetIp);
+            if (openPorts.Count == 0)
+            {
+                string emptyMsg = string.Format(Res("net_ports_none_found"), targetIp);
+                ShowPortResultBadge(emptyMsg, isSuccess: false);
+                StatusText.Text = emptyMsg;
+                return;
+            }
+
+            string portsList = string.Join(", ", openPorts.Select(p => p.Port));
+            string summary = string.Format(Res("net_ports_found_summary"), targetIp, openPorts.Count, portsList);
+            ShowPortResultBadge(summary, isSuccess: true);
+            StatusText.Text = summary;
+
+            NetworkDeviceNode? host = _discoveredDevices.FirstOrDefault(d =>
+                string.Equals(d.IpAddress, targetIp, StringComparison.OrdinalIgnoreCase));
+            if (host is not null)
+            {
+                foreach (NetworkServiceNode svc in openPorts)
+                {
+                    if (!host.Services.Any(existing => existing.Port == svc.Port))
+                        host.Services.Add(svc);
+                }
+                host.IsExpanded = true;
+            }
+        }
+        finally
+        {
+            ListOpenPortsBtn.IsEnabled = true;
+            TestSinglePortBtn.IsEnabled = true;
+            ActionProgress.IsIndeterminate = false;
+            ActionProgress.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void ShowPortResultBadge(string message, bool isSuccess)
+    {
+        PortTestResultBadge.Visibility = Visibility.Visible;
+        PortTestResultBadge.Background = new SolidColorBrush(isSuccess
+            ? Color.FromRgb(20, 83, 45)
+            : Color.FromRgb(127, 29, 29));
+        PortTestResultText.Foreground = Brushes.White;
+        PortTestResultText.Text = message;
+    }
+	
+	private void OnOpenDiskInfoClick(object sender, RoutedEventArgs e)
+    {
+        string? selectedRoot = (DiskDriveCombo.SelectedItem as DiskDriveOption)?.RootPath;
+        var win = new DiskInfoWindow(selectedRoot)
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
+
+    private void OnOpenDiskBenchmarkClick(object sender, RoutedEventArgs e)
+    {
+        string? selectedRoot = (DiskDriveCombo.SelectedItem as DiskDriveOption)?.RootPath;
+        var win = new DiskBenchmarkWindow(selectedRoot)
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
+	
+	private void OnOpenDuplicateFinderClick(object sender, RoutedEventArgs e)
+    {
+        string? selectedRoot = (DiskDriveCombo.SelectedItem as DiskDriveOption)?.RootPath;
+        var win = new DuplicateFinderWindow(selectedRoot)
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
+
+    private void OnOpenEmptyFoldersClick(object sender, RoutedEventArgs e)
+    {
+        string? selectedRoot = (DiskDriveCombo.SelectedItem as DiskDriveOption)?.RootPath;
+        var win = new EmptyFoldersWindow(selectedRoot)
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
+	
+	private void ShowToolsHub()
+    {
+        ApplicationsView.Visibility = Visibility.Collapsed;
+        AdvancedView.Visibility = Visibility.Collapsed;
+        DiskSpaceView.Visibility = Visibility.Collapsed;
+        NetworkScanView.Visibility = Visibility.Collapsed;
+        ShortcutsView.Visibility = Visibility.Collapsed;
+        DebloatView.Visibility = Visibility.Collapsed;
+        ToolsView.Visibility = Visibility.Visible;
+        UpdateActionButtons();
+    }
+
+    private void OnNavToolsTileClick(object sender, RoutedEventArgs e)
+    {
+        if (NavToolsBtn.IsChecked == true && ToolsView.Visibility != Visibility.Visible)
+            ShowToolsHub();
+    }
+
+    private void OnBackToToolsClick(object sender, RoutedEventArgs e) =>
+        ShowToolsHub();
+
+    private void OnOpenToolShortcutsClick(object sender, RoutedEventArgs e)
+    {
+        ToolsView.Visibility = Visibility.Collapsed;
+        DebloatView.Visibility = Visibility.Collapsed;
+        ShortcutsView.Visibility = Visibility.Visible;
+        UpdateActionButtons();
+    }
+
+    private void OnOpenToolDebloatClick(object sender, RoutedEventArgs e)
+    {
+        ToolsView.Visibility = Visibility.Collapsed;
+        ShortcutsView.Visibility = Visibility.Collapsed;
+        DebloatView.Visibility = Visibility.Visible;
+        UpdateActionButtons();
+    }
+
+    private void OnOpenToolRenamerClick(object sender, RoutedEventArgs e)
+    {
+        var win = new RenamerWindow
+        {
+            Owner = this
+        };
+        win.ShowDialog();
+    }
+
+    private void OnOpenToolCleanerClick(object sender, RoutedEventArgs e)
+    {
+        var win = new CleanerWindow
+        {
+            Owner = this
+        };
+        win.ShowDialog();
     }
 }

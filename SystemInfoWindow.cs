@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Windows;
+using System.Windows.Input;
 using Nunute.Services;
 
 namespace Nunute;
@@ -39,6 +41,11 @@ public partial class SystemInfoWindow : Window
 
             ManufacturerBox.Text = _snapshot.Manufacturer;
             ModelBox.Text = _snapshot.Model;
+            ManufacturerSiteLinkText.Text = _snapshot.ManufacturerSiteLabel;
+            ManufacturerSiteLinkText.Tag = _snapshot.ManufacturerSiteUrl;
+            ManufacturerSiteLinkText.ToolTip = _snapshot.IsDirectModelSupportPage
+                ? $"{Res("sysinfo_site_model_tooltip")}\n{_snapshot.ManufacturerSiteUrl}"
+                : $"{Res("sysinfo_site_fallback_tooltip")}\n{_snapshot.ManufacturerSiteUrl}";
             SerialBox.Text = _snapshot.SerialNumber;
             BiosBox.Text = _snapshot.BiosVersion;
             CpuBox.Text = $"{_snapshot.CpuName} ({_snapshot.CpuCoresSummary})";
@@ -66,6 +73,24 @@ public partial class SystemInfoWindow : Window
 
         Clipboard.SetText(_snapshot.ToClipboardText(IsFrench));
         InfoStatusText.Text = Res("sysinfo_copied_status");
+    }
+
+    private void OnOpenManufacturerSiteClick(object sender, MouseButtonEventArgs e)
+    {
+        if (ManufacturerSiteLinkText.Tag is string url && !string.IsNullOrWhiteSpace(url))
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(url)
+                {
+                    UseShellExecute = true
+                });
+            }
+            catch
+            {
+                // Ignoré
+            }
+        }
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();

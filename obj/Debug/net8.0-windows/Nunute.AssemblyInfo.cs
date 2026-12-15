@@ -12,11 +12,11 @@ using System.Reflection;
 
 [assembly: System.Reflection.AssemblyCompanyAttribute("Nunute")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
-[assembly: System.Reflection.AssemblyFileVersionAttribute("1.4.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.4.1+c4e6dabb3dace563d18e20965ccc7ea44cb03bde")]
+[assembly: System.Reflection.AssemblyFileVersionAttribute("1.4.2.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.4.2+985b86a884e37a2d91b15571880a8f3eb2a7f158")]
 [assembly: System.Reflection.AssemblyProductAttribute("Nunute")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Nunute")]
-[assembly: System.Reflection.AssemblyVersionAttribute("1.4.1.0")]
+[assembly: System.Reflection.AssemblyVersionAttribute("1.4.2.0")]
 [assembly: System.Runtime.Versioning.TargetPlatformAttribute("Windows7.0")]
 [assembly: System.Runtime.Versioning.SupportedOSPlatformAttribute("Windows7.0")]
 

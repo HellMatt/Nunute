@@ -1,0 +1,207 @@
+<Window x:Class="Nunute.DuplicateFinderWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource dup_window_title}"
+        Width="960"
+        Height="640"
+        MinWidth="820"
+        MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        FontFamily="Segoe UI"
+        FontSize="12.5"
+        Icon="Assets/nunute-icon-256.png">
+
+    <DockPanel Margin="12">
+        <!-- Barre supérieure : Cible + Taille minimale + Analyser -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="8"
+                Margin="0,0,0,8">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <TextBlock Text="{DynamicResource disk_target_label}"
+                               VerticalAlignment="Center"
+                               FontWeight="SemiBold"
+                               Margin="0,0,6,0" />
+
+                    <ComboBox x:Name="DupTargetCombo"
+                              Width="240"
+                              VerticalContentAlignment="Center"
+                              Padding="6,4"
+                              Margin="0,0,6,0" />
+
+                    <Button x:Name="DupBrowseBtn"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Content="{DynamicResource disk_browse_btn}"
+                            MinHeight="30"
+                            Padding="10,4"
+                            Margin="0,0,10,0"
+                            Click="OnBrowseClick" />
+
+                    <TextBlock Text="{DynamicResource dup_min_size_lbl}"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               Margin="0,0,6,0" />
+
+                    <ComboBox x:Name="MinSizeCombo"
+                              Width="105"
+                              VerticalContentAlignment="Center"
+                              Padding="6,4"
+                              Margin="0,0,10,0"
+                              SelectedIndex="1">
+                        <ComboBoxItem Content="1 Ko" Tag="1024" />
+                        <ComboBoxItem Content="100 Ko" Tag="102400" />
+                        <ComboBoxItem Content="1 Mo" Tag="1048576" />
+                        <ComboBoxItem Content="10 Mo" Tag="10485760" />
+                        <ComboBoxItem Content="100 Mo" Tag="104857600" />
+                    </ComboBox>
+
+                    <Button x:Name="StartDupScanBtn"
+                            Style="{StaticResource PrimaryAccentButtonStyle}"
+                            Content="{DynamicResource disk_analyze_btn}"
+                            MinHeight="30"
+                            Padding="14,4"
+                            Margin="0,0,6,0"
+                            Click="OnStartScanClick" />
+
+                    <Button x:Name="CancelDupScanBtn"
+                            Style="{StaticResource DangerButtonStyle}"
+                            Content="{DynamicResource disk_cancel_btn}"
+                            MinHeight="30"
+                            Padding="10,4"
+                            Visibility="Collapsed"
+                            Click="OnCancelScanClick" />
+                </StackPanel>
+
+                <TextBlock x:Name="DupSummaryText"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Right"
+                           FontWeight="SemiBold"
+                           Foreground="#38BDF8" />
+            </DockPanel>
+        </Border>
+
+        <!-- Barre inférieure : Sélection & Suppression vers la Corbeille -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource dup_select_copies_btn}"
+                        Padding="11,5"
+                        Margin="0,0,6,0"
+                        Click="OnSelectDuplicatesOnlyClick" />
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource deselect_all_btn}"
+                        Padding="11,5"
+                        Click="OnDeselectAllClick" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="DeleteDupSelectedBtn"
+                        Style="{StaticResource DangerButtonStyle}"
+                        Content="{DynamicResource dup_delete_selected_btn}"
+                        Padding="14,6"
+                        Margin="0,0,8,0"
+                        IsEnabled="False"
+                        Click="OnDeleteSelectedClick" />
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_close_btn}"
+                        Padding="14,6"
+                        IsCancel="True"
+                        Click="OnCloseClick" />
+            </StackPanel>
+
+            <TextBlock x:Name="DupStatusText"
+                       VerticalAlignment="Center"
+                       Margin="12,0"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <!-- Liste des groupes de doublons -->
+        <Border Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="6">
+            <ListBox x:Name="DuplicateGroupsList"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     HorizontalContentAlignment="Stretch"
+                     ScrollViewer.CanContentScroll="False">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{DynamicResource ControlBgBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                Padding="8"
+                                Margin="0,0,0,8">
+                            <StackPanel>
+                                <TextBlock Text="{Binding GroupHeader}"
+                                           FontWeight="Bold"
+                                           Foreground="#38BDF8"
+                                           Margin="0,0,0,6" />
+
+                                <ItemsControl ItemsSource="{Binding Files}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="4,2"
+                                                  Background="Transparent"
+                                                  Tag="{Binding}"
+                                                  MouseLeftButtonDown="OnDuplicateRowDoubleClick">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="26" />
+                                                    <ColumnDefinition Width="210" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="120" />
+                                                    <ColumnDefinition Width="85" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <CheckBox Grid.Column="0"
+                                                          IsChecked="{Binding IsSelectedForDeletion, Mode=TwoWay}"
+                                                          VerticalAlignment="Center"
+                                                          Click="OnFileCheckChanged" />
+
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding FileName}"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,8,0" />
+
+                                                <TextBlock Grid.Column="2"
+                                                           Text="{Binding DirectoryPath}"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding FullPath}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,8,0" />
+
+                                                <TextBlock Grid.Column="3"
+                                                           Text="{Binding ModifiedFormatted}"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           FontSize="11.5"
+                                                           VerticalAlignment="Center" />
+
+                                                <TextBlock Grid.Column="4"
+                                                           Text="{Binding SizeFormatted}"
+                                                           FontWeight="SemiBold"
+                                                           HorizontalAlignment="Right"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </DockPanel>
+</Window>

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -48,6 +49,10 @@ public sealed class SystemInventorySnapshot
     public string RamSummary { get; init; } = string.Empty;
     public string GpuName { get; init; } = string.Empty;
 
+    public string ManufacturerSiteUrl { get; set; } = string.Empty;
+    public string ManufacturerSiteLabel { get; set; } = string.Empty;
+    public bool IsDirectModelSupportPage { get; set; }
+
     public IReadOnlyList<DiskVolumeInfo> Disks { get; init; } = Array.Empty<DiskVolumeInfo>();
     public IReadOnlyList<NetworkAdapterInventory> NetworkAdapters { get; init; } = Array.Empty<NetworkAdapterInventory>();
 
@@ -71,7 +76,8 @@ public sealed class SystemInventorySnapshot
         sb.AppendLine(isFrench ? "[MATÉRIEL]" : "[HARDWARE]");
         sb.AppendLine($"{(isFrench ? "Fabricant" : "Manufacturer")}     : {Manufacturer}");
         sb.AppendLine($"{(isFrench ? "Modèle" : "Model")}           : {Model}");
-        sb.AppendLine($"{(isFrench ? "Carte mère" : "Motherboard")}      : {Motherboard}");
+        string siteValue = string.IsNullOrWhiteSpace(ManufacturerSiteUrl) ? "N/A" : ManufacturerSiteUrl;
+        sb.AppendLine($"{(isFrench ? "Site du fabricant" : "Manufacturer site")} : {siteValue}");
         sb.AppendLine($"{(isFrench ? "N° de série / Tag" : "Serial / Tag")}   : {SerialNumber}");
         sb.AppendLine($"BIOS             : {BiosVersion}");
         sb.AppendLine($"CPU              : {CpuName} ({CpuCoresSummary})");
@@ -102,7 +108,6 @@ public sealed class SystemInventorySnapshot
                     sb.AppendLine($"  GW   : {nic.Gateway} | DNS : {nic.DnsServers}");
             }
         }
-
         return sb.ToString().TrimEnd();
     }
 }
@@ -162,6 +167,12 @@ public class SystemInventoryService
         string bios = FirstValid(regBoard.BiosVersion, cim.BiosVersion);
         string gpu = FirstValid(regGpu, cim.GpuName);
 
+        (string supportUrl, string supportLabel, bool isDirect) = await ResolveManufacturerSupportAsync(
+            manufacturer,
+            model,
+            motherboard,
+            serial);
+
         string finalRam = !string.IsNullOrWhiteSpace(cim.RamDetails)
             ? $"{baseRamSummary} ({cim.RamDetails})"
             : baseRamSummary;
@@ -179,6 +190,9 @@ public class SystemInventoryService
             Manufacturer = Fallback(manufacturer),
             Model = Fallback(model),
             Motherboard = Fallback(motherboard),
+            ManufacturerSiteUrl = supportUrl,
+            ManufacturerSiteLabel = supportLabel,
+            IsDirectModelSupportPage = isDirect,
             SerialNumber = Fallback(serial),
             BiosVersion = Fallback(bios),
             CpuName = Fallback(cpuName),
@@ -604,5 +618,183 @@ public class SystemInventoryService
         {
             return new CimDetails(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         }
+    }
+
+    private static readonly HttpClient SupportProbeClient = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = true,
+        MaxAutomaticRedirections = 5
+    })
+    {
+        Timeout = TimeSpan.FromMilliseconds(2500)
+    };
+
+    public static async Task<(string Url, string Label, bool IsDirectModel)> ResolveManufacturerSupportAsync(
+        string manufacturer,
+        string systemModel,
+        string baseboardProduct,
+        string serialNumber)
+    {
+        string mfg = (manufacturer ?? string.Empty).Trim();
+        string model = PickBestModelName(systemModel, baseboardProduct);
+        string slugModel = Uri.EscapeDataString(model);
+        string cleanSerial = (serialNumber ?? string.Empty).Trim();
+
+        string fallbackUrl = "https://www.google.com/search?q=" + Uri.EscapeDataString($"{mfg} {model} support drivers".Trim());
+        string? candidateModelUrl = null;
+
+        if (mfg.Contains("Micro-Star", StringComparison.OrdinalIgnoreCase) ||
+            mfg.Contains("MSI", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://fr.msi.com/support";
+            if (!string.IsNullOrWhiteSpace(model))
+            {
+                string msiSlug = model.Replace(' ', '-').ToUpperInvariant();
+                candidateModelUrl = msiSlug.StartsWith("MS-", StringComparison.OrdinalIgnoreCase)
+                    ? $"https://fr.msi.com/Motherboard/{Uri.EscapeDataString(msiSlug)}/support"
+                    : $"https://fr.msi.com/Laptop/{Uri.EscapeDataString(msiSlug)}/support";
+            }
+        }
+        else if (mfg.Contains("ASUS", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://www.asus.com/fr/support/";
+            if (!string.IsNullOrWhiteSpace(model))
+                candidateModelUrl = $"https://www.asus.com/fr/supportonly/{slugModel}/HelpDesk_Download/";
+        }
+        else if (mfg.Contains("Dell", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://www.dell.com/support/home/fr-fr";
+            if (!string.IsNullOrWhiteSpace(cleanSerial) &&
+                cleanSerial.Length is >= 5 and <= 10 &&
+                !cleanSerial.Contains("O.E.M", StringComparison.OrdinalIgnoreCase))
+            {
+                candidateModelUrl = $"https://www.dell.com/support/home/fr-fr/product-support/servicetag/{Uri.EscapeDataString(cleanSerial)}/drivers";
+            }
+            else if (!string.IsNullOrWhiteSpace(model))
+            {
+                string dellSlug = model.ToLowerInvariant().Replace(' ', '-');
+                candidateModelUrl = $"https://www.dell.com/support/home/fr-fr/product-support/product/{Uri.EscapeDataString(dellSlug)}/drivers";
+            }
+        }
+        else if (mfg.Contains("Lenovo", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://pcsupport.lenovo.com/fr/fr";
+            if (!string.IsNullOrWhiteSpace(model))
+                candidateModelUrl = $"https://pcsupport.lenovo.com/fr/fr/search?query={slugModel}";
+        }
+        else if (mfg.Contains("HP", StringComparison.OrdinalIgnoreCase) ||
+                 mfg.Contains("Hewlett-Packard", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://support.hp.com/fr-fr/drivers";
+            if (!string.IsNullOrWhiteSpace(model))
+                candidateModelUrl = $"https://support.hp.com/fr-fr/drivers/results?q={slugModel}";
+        }
+        else if (mfg.Contains("Gigabyte", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://www.gigabyte.com/fr/Support";
+            if (!string.IsNullOrWhiteSpace(model))
+            {
+                string gbSlug = model.Replace(' ', '-');
+                candidateModelUrl = $"https://www.gigabyte.com/fr/Motherboard/{Uri.EscapeDataString(gbSlug)}/support";
+            }
+        }
+        else if (mfg.Contains("ASRock", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://www.asrock.com/support/index.fr.asp";
+            if (!string.IsNullOrWhiteSpace(model))
+                candidateModelUrl = $"https://www.asrock.com/mb/index.fr.asp?Model={slugModel}";
+        }
+        else if (mfg.Contains("Acer", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://www.acer.com/fr-fr/support";
+            if (!string.IsNullOrWhiteSpace(model))
+                candidateModelUrl = $"https://www.acer.com/fr-fr/support/product-support/{slugModel}";
+        }
+        else if (mfg.Contains("Samsung", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://www.samsung.com/fr/support/";
+            if (!string.IsNullOrWhiteSpace(model))
+                candidateModelUrl = $"https://www.samsung.com/fr/support/model/{slugModel}/";
+        }
+        else if (mfg.Contains("Microsoft", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://support.microsoft.com/fr-fr/surface";
+        }
+        else if (mfg.Contains("Toshiba", StringComparison.OrdinalIgnoreCase) ||
+                 mfg.Contains("Dynabook", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://support.dynabook.com/";
+        }
+        else if (mfg.Contains("Fujitsu", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://support.ts.fujitsu.com/";
+        }
+        else if (mfg.Contains("Intel", StringComparison.OrdinalIgnoreCase))
+        {
+            fallbackUrl = "https://www.intel.fr/content/www/fr/fr/support.html";
+        }
+
+        if (!string.IsNullOrWhiteSpace(candidateModelUrl) && await UrlExistsAsync(candidateModelUrl))
+        {
+            return (candidateModelUrl, candidateModelUrl, true);
+        }
+
+        return (fallbackUrl, fallbackUrl, false);
+    }
+
+    private static string PickBestModelName(string systemModel, string baseboardProduct)
+    {
+        static bool IsGeneric(string s) =>
+            string.IsNullOrWhiteSpace(s) ||
+            s.Contains("O.E.M", StringComparison.OrdinalIgnoreCase) ||
+            s.Contains("System Product Name", StringComparison.OrdinalIgnoreCase) ||
+            s.Contains("Default string", StringComparison.OrdinalIgnoreCase) ||
+            s.Equals("None", StringComparison.OrdinalIgnoreCase);
+
+        if (!IsGeneric(systemModel))
+            return systemModel.Trim();
+        if (!IsGeneric(baseboardProduct))
+            return baseboardProduct.Trim();
+        return string.Empty;
+    }
+
+    private static async Task<bool> UrlExistsAsync(string url)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Head, url);
+            req.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Nunute/1.5");
+
+            using HttpResponseMessage resp = await SupportProbeClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+            if ((int)resp.StatusCode == 405)
+            {
+                using var getReq = new HttpRequestMessage(HttpMethod.Get, url);
+                getReq.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Nunute/1.5");
+                using HttpResponseMessage getResp = await SupportProbeClient.SendAsync(getReq, HttpCompletionOption.ResponseHeadersRead);
+                return IsValidSupportResponse(getResp);
+            }
+
+            return IsValidSupportResponse(resp);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool IsValidSupportResponse(HttpResponseMessage resp)
+    {
+        if (!resp.IsSuccessStatusCode)
+            return false;
+
+        string finalUri = resp.RequestMessage?.RequestUri?.AbsolutePath ?? string.Empty;
+        if (finalUri.Contains("404", StringComparison.OrdinalIgnoreCase) ||
+            finalUri.Contains("not-found", StringComparison.OrdinalIgnoreCase) ||
+            finalUri.Contains("error", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return true;
     }
 }

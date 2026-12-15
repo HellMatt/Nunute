@@ -186,8 +186,31 @@
                                 <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_model}" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBox x:Name="ModelBox" Grid.Row="1" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
 
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_motherboard}" Style="{StaticResource FieldLabelStyle}" />
-                                <TextBox x:Name="MotherboardBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource SelectableValueTextStyle}" />
+                                <TextBlock Grid.Row="2"
+											   Grid.Column="0"
+											   Text="{DynamicResource sysinfo_manufacturer_site_lbl}"
+											   Foreground="{DynamicResource SecondaryTextBrush}"
+											   Margin="0,4,12,4" />
+
+									<TextBlock x:Name="ManufacturerSiteLinkText"
+											   Grid.Row="2"
+											   Grid.Column="1"
+											   Foreground="#38BDF8"
+											   FontWeight="SemiBold"
+											   Cursor="Hand"
+											   TextTrimming="CharacterEllipsis"
+											   Margin="0,4"
+											   MouseLeftButtonUp="OnOpenManufacturerSiteClick">
+										<TextBlock.Style>
+											<Style TargetType="TextBlock">
+												<Style.Triggers>
+													<Trigger Property="IsMouseOver" Value="True">
+														<Setter Property="TextDecorations" Value="Underline" />
+													</Trigger>
+												</Style.Triggers>
+											</Style>
+										</TextBlock.Style>
+									</TextBlock>
 
                                 <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource sysinfo_lbl_serial}" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBox x:Name="SerialBox" Grid.Row="3" Grid.Column="1" Foreground="#38BDF8" Style="{StaticResource SelectableValueTextStyle}" />

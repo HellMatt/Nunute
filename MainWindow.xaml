@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Nunute"
-		xmlns:controls="clr-namespace:Nunute.Controls"
+        xmlns:controls="clr-namespace:Nunute.Controls"
+        xmlns:services="clr-namespace:Nunute.Services"
         Title="{DynamicResource app_title}"
         Icon="Assets/app.ico"
         Width="1200" Height="720"
@@ -13,7 +14,7 @@
         SizeChanged="OnWindowSizeChanged"
         PreviewKeyDown="OnWindowPreviewKeyDown">
     <Window.Resources>
-        <!-- Style des boutons carrés de navigation (Applications / Raccourcis) -->
+        <!-- Style des boutons carrés de navigation -->
         <Style x:Key="SquareNavTabStyle" TargetType="{x:Type RadioButton}">
             <Setter Property="Width" Value="78" />
             <Setter Property="Height" Value="58" />
@@ -36,14 +37,110 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-								<Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
-								<Setter Property="BorderBrush" Value="#0284C7" />
-								<Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-							</Trigger>
-							<Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                                <Setter Property="BorderBrush" Value="#0284C7" />
+                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="TileBorder" Property="Background" Value="#0284C7" />
                                 <Setter TargetName="TileBorder" Property="BorderBrush" Value="#0369A1" />
                                 <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ColumnHeaderSplitterStyle" TargetType="GridSplitter">
+            <Setter Property="Width" Value="5" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="ResizeDirection" Value="Columns" />
+            <Setter Property="ResizeBehavior" Value="PreviousAndNext" />
+            <Setter Property="Cursor" Value="SizeWE" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GridSplitter">
+                        <Border Background="Transparent">
+                            <Rectangle Width="1"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Stretch"
+                                       Fill="{DynamicResource CardBorderBrush}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="GreenHoverActionButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#16A34A" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#15803D" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#15803D" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#166534" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ToolCardButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="Margin" Value="6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="CardBd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CardBd" Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                                <Setter TargetName="CardBd" Property="BorderBrush" Value="#0284C7" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="CardBd" Property="BorderBrush" Value="#16A34A" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -74,10 +171,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-								<Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
-								<Setter Property="BorderBrush" Value="#0284C7" />
-								<Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-							</Trigger>
+                                <Setter Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                                <Setter Property="BorderBrush" Value="#0284C7" />
+                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                            </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="TileBorder" Property="Opacity" Value="0.85" />
                             </Trigger>
@@ -279,8 +376,8 @@
                 </DockPanel>
             </Border>
         </DataTemplate>
-		
-		<DataTemplate x:Key="DebloatCategoryCardTemplate">
+
+        <DataTemplate x:Key="DebloatCategoryCardTemplate">
             <Border Background="{DynamicResource CardBgBrush}"
                     BorderBrush="{DynamicResource CardBorderBrush}"
                     BorderThickness="1"
@@ -387,8 +484,8 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
-		
-		<DataTemplate x:Key="AdvancedCategoryCardTemplate">
+
+        <DataTemplate x:Key="AdvancedCategoryCardTemplate">
             <Border Background="{DynamicResource CardBgBrush}"
                     BorderBrush="{DynamicResource CardBorderBrush}"
                     BorderThickness="1"
@@ -488,12 +585,13 @@
             </StackPanel>
 
             <DockPanel LastChildFill="False">
-                <!-- GAUCHE : Applications, Raccourcis, Avancé, Debloat, Paramètres, Choix du thème -->
+                <!-- GAUCHE : 8 tuiles principales -->
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                    <RadioButton x:Name="NavApplicationsBtn"
+                    <!-- 1. Applications -->
+                    <RadioButton x:Name="NavAppsBtn"
                                  GroupName="MainNavView"
-                                 Style="{StaticResource SquareNavTabStyle}"
                                  IsChecked="True"
+                                 Style="{StaticResource SquareNavTabStyle}"
                                  Margin="0,0,6,0"
                                  Checked="OnNavTabChanged">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -502,90 +600,16 @@
                                   HorizontalAlignment="Center"
                                   Margin="0,0,0,4"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                  Data="M4,4H10V10H4V4M14,4H20V10H14V4M4,14H10V20H4V14M14,14H20V20H14V14Z" />
-                            <TextBlock Text="{DynamicResource nav_applications}"
+                                  Data="M3,3H11V11H3V3M13,3H21V11H13V3M3,13H11V21H3V13M13,13H21V21H13V13Z" />
+                            <TextBlock Text="{DynamicResource apps_menu_btn}"
                                        FontSize="11"
                                        FontWeight="SemiBold"
                                        HorizontalAlignment="Center" />
                         </StackPanel>
                     </RadioButton>
 
-                    <RadioButton x:Name="NavShortcutsBtn"
-                                 GroupName="MainNavView"
-                                 Style="{StaticResource SquareNavTabStyle}"
-                                 Margin="0,0,6,0"
-                                 Checked="OnNavTabChanged">
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Path Width="20" Height="20"
-                                  Stretch="Uniform"
-                                  HorizontalAlignment="Center"
-                                  Margin="0,0,0,4"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                  Data="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
-                            <TextBlock Text="{DynamicResource nav_shortcuts}"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"
-                                       HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </RadioButton>
-
-					<RadioButton x:Name="NavDebloatBtn"
-                                 GroupName="MainNavView"
-                                 Style="{StaticResource SquareNavTabStyle}"
-                                 Margin="0,0,6,0"
-                                 Checked="OnNavTabChanged">
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Path Width="20" Height="20"
-                                  Stretch="Uniform"
-                                  HorizontalAlignment="Center"
-                                  Margin="0,0,0,4"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                  Data="M19.36,2.72L20.78,4.14L15.06,9.85C16.13,11.39 16.28,13.24 15.38,14.44L9.06,8.12C10.26,7.22 12.11,7.37 13.65,8.44L19.36,2.72M5.93,17.57C3.92,15.56 2.69,13.16 2.35,10.92L7.23,8.83L14.67,16.27L12.58,21.15C10.34,20.81 7.94,19.58 5.93,17.57Z" />
-                            <TextBlock Text="{DynamicResource debloat_menu_btn}"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"
-                                       HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </RadioButton>
-					
-					<RadioButton x:Name="NavDiskSpaceBtn"
-                                 GroupName="MainNavView"
-                                 Style="{StaticResource SquareNavTabStyle}"
-                                 Margin="0,0,6,0"
-                                 Checked="OnNavTabChanged">
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Path Width="20" Height="20"
-                                  Stretch="Uniform"
-                                  HorizontalAlignment="Center"
-                                  Margin="0,0,0,4"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                  Data="M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12.1,16L11.22,13.77C10.95,13.29 11.11,12.68 11.59,12.4L12.45,11.9C12.93,11.63 13.54,11.79 13.82,12.27L15.74,14.69C17.12,13.59 18,11.9 18,10A6,6 0 0,0 12,4M12,9A1,1 0 0,1 13,10A1,1 0 0,1 12,11A1,1 0 0,1 11,10A1,1 0 0,1 12,9M7,18A1,1 0 0,0 6,19A1,1 0 0,0 7,20A1,1 0 0,0 8,19A1,1 0 0,0 7,18M12.09,13.27L14.58,19.58L17.17,18.08L12.95,12.77L12.09,13.27Z" />
-                            <TextBlock Text="{DynamicResource disk_menu_btn}"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"
-                                       HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </RadioButton>
-					
-					<Button x:Name="SystemInfoBtn"
-                            Style="{StaticResource SquareActionButtonStyle}"
-                            Margin="0,0,6,0"
-                            Click="OnSystemInfoClick">
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Path Width="20" Height="20"
-                                  Stretch="Uniform"
-                                  HorizontalAlignment="Center"
-                                  Margin="0,0,0,4"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Data="M21,16H3V4H21M21,2H3C1.89,2 1,2.89 1,4V16A2,2 0 0,0 3,18H10V20H8V22H16V20H14V18H21A2,2 0 0,0 23,16V4C23,2.89 22.1,2 21,2Z" />
-                            <TextBlock Text="{DynamicResource sysinfo_menu_btn}"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"
-                                       HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-					
-					<RadioButton x:Name="NavAdvancedBtn"
+                    <!-- 2. Avancé -->
+                    <RadioButton x:Name="NavAdvancedBtn"
                                  GroupName="MainNavView"
                                  Style="{StaticResource SquareNavTabStyle}"
                                  Margin="0,0,6,0"
@@ -604,6 +628,87 @@
                         </StackPanel>
                     </RadioButton>
 
+                    <!-- 3. Disque -->
+                    <RadioButton x:Name="NavDiskSpaceBtn"
+                                 GroupName="MainNavView"
+                                 Style="{StaticResource SquareNavTabStyle}"
+                                 Margin="0,0,6,0"
+                                 Checked="OnNavTabChanged">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                  Data="M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M12,4A6,6 0 0,0 6,10C6,13.31 8.69,16 12,16A6,6 0 0,0 18,10C18,6.69 15.31,4 12,4M12,9A1,1 0 0,1 13,10A1,1 0 0,1 12,11A1,1 0 0,1 11,10A1,1 0 0,1 12,9M7,18V20H17V18H7Z" />
+                            <TextBlock Text="{DynamicResource disk_menu_btn}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <!-- 4. Réseau -->
+                    <RadioButton x:Name="NavNetworkBtn"
+                                 GroupName="MainNavView"
+                                 Style="{StaticResource SquareNavTabStyle}"
+                                 Margin="0,0,6,0"
+                                 Checked="OnNavTabChanged">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                  Data="M17,3A2,2 0 0,1 19,5V15A2,2 0 0,1 17,17H13V19H14A1,1 0 0,1 15,20H22V22H15A1,1 0 0,1 14,23H10A1,1 0 0,1 9,22H2V20H9A1,1 0 0,1 10,19H11V17H7C5.89,17 5,16.1 5,15V5A2,2 0 0,1 7,3H17M17,5H7V15H17V5Z" />
+                            <TextBlock Text="{DynamicResource net_menu_btn}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <!-- 5. Outils -->
+                    <RadioButton x:Name="NavToolsBtn"
+                                 GroupName="MainNavView"
+                                 Style="{StaticResource SquareNavTabStyle}"
+                                 Margin="0,0,6,0"
+                                 Checked="OnNavTabChanged"
+                                 Click="OnNavToolsTileClick">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                  Data="M21.71,20.29L20.29,21.71A1,1 0 0,1 18.88,21.71L7,9.85A3.81,3.81 0 0,1 6,10A4,4 0 0,1 2,6A4,4 0 0,1 6,2A4,4 0 0,1 10,6A3.81,3.81 0 0,1 9.85,7L21.71,18.88A1,1 0 0,1 21.71,20.29M2.29,18.88L8.46,12.71L11.29,15.54L5.12,21.71A1,1 0 0,1 3.71,21.71L2.29,20.29A1,1 0 0,1 2.29,18.88M15.54,11.29L12.71,8.46L17.46,3.71L16.05,2.29L20.29,2.29L21.71,3.71L21.71,7.95L20.29,6.54L15.54,11.29Z" />
+                            <TextBlock Text="{DynamicResource tools_menu_btn}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <!-- 6. Fiche PC -->
+                    <Button x:Name="SystemInfoBtn"
+                            Style="{StaticResource SquareActionButtonStyle}"
+                            Margin="0,0,6,0"
+                            Click="OnSystemInfoClick">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M21,16H3V4H21M21,2H3C1.89,2 1,2.89 1,4V16A2,2 0 0,0 3,18H10V20H8V22H16V20H14V18H21A2,2 0 0,0 23,16V4C23,2.89 22.1,2 21,2Z" />
+                            <TextBlock Text="{DynamicResource sysinfo_menu_btn}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- 7. Paramètres -->
                     <Button x:Name="SettingsBtn"
                             Style="{StaticResource SquareActionButtonStyle}"
                             Margin="0,0,6,0"
@@ -622,6 +727,7 @@
                         </StackPanel>
                     </Button>
 
+                    <!-- 8. Thème -->
                     <Button x:Name="ThemeToggleBtn"
                             Style="{StaticResource SquareActionButtonStyle}"
                             Click="OnToggleThemeClick">
@@ -897,8 +1003,8 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-				
-				<!-- Boutons d'action de l'onglet Avancé -->
+
+                <!-- Boutons d'action de l'onglet Avancé -->
                 <StackPanel x:Name="AdvancedBottomActions"
                             Orientation="Horizontal"
                             DockPanel.Dock="Right"
@@ -937,8 +1043,8 @@
                         <TextBlock Text="{DynamicResource main_export_ps1_btn}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
-				
-				<!-- Case point de restauration affichée à gauche d'Exporter .ps1 sur l'onglet Debloat -->
+
+                <!-- Case point de restauration affichée à gauche d'Exporter .ps1 sur l'onglet Debloat -->
                 <CheckBox x:Name="CreateRestorePointCheckBox"
                           DockPanel.Dock="Right"
                           Content="{DynamicResource debloat_create_restore_point}"
@@ -1034,7 +1140,7 @@
             </DockPanel>
         </Border>
 
-        <!-- Contenu principal : bascule entre Applications et Raccourcis -->
+        <!-- Contenu principal : bascule entre les vues -->
         <Grid>
             <!-- VUE 1 : APPLICATIONS -->
             <DockPanel x:Name="ApplicationsView">
@@ -1237,6 +1343,27 @@
 
             <!-- VUE 2 : RACCOURCIS -->
             <DockPanel x:Name="ShortcutsView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="{DynamicResource tools_menu_btn}" />
+                    </DockPanel>
+                </Border>
+
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                     <TextBox x:Name="ShortcutFilterBox"
                              local:WatermarkHelper.Watermark="{DynamicResource shortcuts_search_placeholder}"
@@ -1296,9 +1423,30 @@
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
-			
-			<!-- VUE 3 : DEBLOAT WINDOWS -->
+
+            <!-- VUE 3 : DEBLOAT WINDOWS -->
             <DockPanel x:Name="DebloatView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="{DynamicResource tools_menu_btn}" />
+                    </DockPanel>
+                </Border>
+
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                     <TextBox x:Name="DebloatFilterBox"
                              local:WatermarkHelper.Watermark="{DynamicResource debloat_search_placeholder}"
@@ -1361,8 +1509,8 @@
                     </Grid>
                 </ScrollViewer>
             </DockPanel>
-			
-			<!-- VUE 4 : OCCUPATION DE L'ESPACE DISQUE (FAÇON WIZTREE) -->
+
+            <!-- VUE 4 : OCCUPATION DE L'ESPACE DISQUE (FAÇON WIZTREE) -->
             <DockPanel x:Name="DiskSpaceView" Visibility="Collapsed">
                 <!-- Barre de sélection et statistiques du lecteur -->
                 <Border DockPanel.Dock="Top"
@@ -1378,7 +1526,6 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <!-- Ligne 1 : Sélecteur lecteur / dossier + Analyser + Filtre -->
                         <DockPanel Grid.Row="0">
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
                                 <TextBlock Text="{DynamicResource disk_target_label}"
@@ -1387,7 +1534,7 @@
                                            Margin="0,0,6,0" />
 
                                 <ComboBox x:Name="DiskDriveCombo"
-                                          Width="270"
+                                          Width="250"
                                           VerticalContentAlignment="Center"
                                           Padding="6,4"
                                           Margin="0,0,6,0" />
@@ -1397,13 +1544,13 @@
                                         Content="{DynamicResource disk_browse_btn}"
                                         MinHeight="30"
                                         Padding="10,4"
-                                        Margin="0,0,6,0"
+                                        Margin="0,0,8,0"
                                         Click="OnBrowseDiskFolderClick" />
 
                                 <Button x:Name="AnalyzeDiskBtn"
                                         Style="{StaticResource PrimaryAccentButtonStyle}"
                                         MinHeight="30"
-                                        Padding="14,4"
+                                        Padding="12,4"
                                         Margin="0,0,6,0"
                                         Click="OnAnalyzeDiskClick">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -1421,9 +1568,41 @@
                                         Content="{DynamicResource disk_cancel_btn}"
                                         MinHeight="30"
                                         Padding="10,4"
-                                        Margin="0,0,10,0"
+                                        Margin="0,0,6,0"
                                         Visibility="Collapsed"
                                         Click="OnCancelDiskScanClick" />
+
+                                <Button x:Name="DiskInfoBtn"
+                                        Style="{StaticResource GreenHoverActionButtonStyle}"
+                                        MinHeight="30"
+                                        Padding="10,4"
+                                        Margin="0,0,6,0"
+                                        Click="OnOpenDiskInfoClick">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Width="13" Height="13"
+                                              Stretch="Uniform"
+                                              Margin="0,0,5,0"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              Data="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z" />
+                                        <TextBlock Text="{DynamicResource disk_info_btn}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button x:Name="DiskBenchmarkBtn"
+                                        Style="{StaticResource GreenHoverActionButtonStyle}"
+                                        MinHeight="30"
+                                        Padding="10,4"
+                                        Margin="0,0,10,0"
+                                        Click="OnOpenDiskBenchmarkClick">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Width="13" Height="13"
+                                              Stretch="Uniform"
+                                              Margin="0,0,5,0"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              Data="M12,16A3,3 0 0,1 9,13C9,11.88 9.61,10.9 10.5,10.39L20.21,4.77L14.68,14.35C14.18,15.33 13.17,16 12,16M12,3C13.81,3 15.5,3.5 16.97,4.32L14.87,5.53C14,5.19 13,5 12,5A8,8 0 0,0 4,13C4,15.21 4.89,17.21 6.34,18.65H6.35C6.74,19.04 6.74,19.67 6.35,20.06C5.96,20.45 5.32,20.45 4.93,20.07V20.07C3.12,18.26 2,15.76 2,13A10,10 0 0,1 12,3M22,13C22,15.76 20.88,18.26 19.07,20.07V20.07C18.68,20.45 18.05,20.45 17.66,20.06C17.27,19.67 17.27,19.04 17.66,18.65V18.65C19.11,17.2 20,15.21 20,13C20,12 19.81,11 19.46,10.1L20.67,8C21.5,9.5 22,11.18 22,13Z" />
+                                        <TextBlock Text="{DynamicResource disk_bench_btn}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
 
                             <Grid VerticalAlignment="Center">
@@ -1513,24 +1692,33 @@
                                 CornerRadius="6"
                                 Padding="6">
                             <DockPanel>
-                                <!-- En-tête de colonnes -->
-                                <Grid DockPanel.Dock="Top" Margin="4,0,18,5">
+                                <!-- En-tête de colonnes redimensionnables -->
+                                <Grid x:Name="DiskTreeHeaderGrid" DockPanel.Dock="Top" Margin="4,0,18,5">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="105" />
-                                        <ColumnDefinition Width="82" />
-                                        <ColumnDefinition Width="62" />
-                                        <ColumnDefinition Width="62" />
+                                        <ColumnDefinition Width="*" MinWidth="120" />
+                                        <ColumnDefinition Width="5" />
+                                        <ColumnDefinition Width="105" MinWidth="65" />
+                                        <ColumnDefinition Width="5" />
+                                        <ColumnDefinition Width="85" MinWidth="55" />
+                                        <ColumnDefinition Width="5" />
+                                        <ColumnDefinition Width="65" MinWidth="45" />
+                                        <ColumnDefinition Width="5" />
+                                        <ColumnDefinition Width="65" MinWidth="45" />
                                     </Grid.ColumnDefinitions>
 
                                     <TextBlock Grid.Column="0" Text="{DynamicResource disk_col_name}" FontWeight="Bold" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                    <TextBlock Grid.Column="1" Text="{DynamicResource disk_col_percent}" FontWeight="Bold" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                    <TextBlock Grid.Column="2" Text="{DynamicResource disk_col_size}" FontWeight="Bold" FontSize="11.5" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                    <TextBlock Grid.Column="3" Text="{DynamicResource disk_col_files}" FontWeight="Bold" FontSize="11.5" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                    <TextBlock Grid.Column="4" Text="{DynamicResource disk_col_folders}" FontWeight="Bold" FontSize="11.5" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <GridSplitter Grid.Column="1" Style="{StaticResource ColumnHeaderSplitterStyle}" />
+                                    <TextBlock Grid.Column="2" Text="{DynamicResource disk_col_percent}" FontWeight="Bold" FontSize="11.5" Margin="4,0,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <GridSplitter Grid.Column="3" Style="{StaticResource ColumnHeaderSplitterStyle}" />
+                                    <TextBlock Grid.Column="4" Text="{DynamicResource disk_col_size}" FontWeight="Bold" FontSize="11.5" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <GridSplitter Grid.Column="5" Style="{StaticResource ColumnHeaderSplitterStyle}" />
+                                    <TextBlock Grid.Column="6" Text="{DynamicResource disk_col_files}" FontWeight="Bold" FontSize="11.5" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <GridSplitter Grid.Column="7" Style="{StaticResource ColumnHeaderSplitterStyle}" />
+                                    <TextBlock Grid.Column="8" Text="{DynamicResource disk_col_folders}" FontWeight="Bold" FontSize="11.5" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" />
                                 </Grid>
 
                                 <TreeView x:Name="DiskTreeView"
+                                          Tag="{x:Reference DiskTreeHeaderGrid}"
                                           Background="Transparent"
                                           BorderThickness="0"
                                           HorizontalContentAlignment="Stretch"
@@ -1551,11 +1739,15 @@
                                                   Tag="{Binding}"
                                                   MouseRightButtonUp="OnDiskNodeRightClick">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="105" />
-                                                    <ColumnDefinition Width="82" />
-                                                    <ColumnDefinition Width="62" />
-                                                    <ColumnDefinition Width="62" />
+                                                    <ColumnDefinition Width="{Binding Tag.ColumnDefinitions[0].Width, RelativeSource={RelativeSource AncestorType=TreeView}}" />
+                                                    <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="{Binding Tag.ColumnDefinitions[2].Width, RelativeSource={RelativeSource AncestorType=TreeView}}" />
+                                                    <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="{Binding Tag.ColumnDefinitions[4].Width, RelativeSource={RelativeSource AncestorType=TreeView}}" />
+                                                    <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="{Binding Tag.ColumnDefinitions[6].Width, RelativeSource={RelativeSource AncestorType=TreeView}}" />
+                                                    <ColumnDefinition Width="5" />
+                                                    <ColumnDefinition Width="{Binding Tag.ColumnDefinitions[8].Width, RelativeSource={RelativeSource AncestorType=TreeView}}" />
                                                 </Grid.ColumnDefinitions>
 
                                                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
@@ -1566,7 +1758,7 @@
                                                                Foreground="{DynamicResource PrimaryTextBrush}" />
                                                 </StackPanel>
 
-                                                <Grid Grid.Column="1" Margin="4,0" VerticalAlignment="Center">
+                                                <Grid Grid.Column="2" Margin="4,0" VerticalAlignment="Center">
                                                     <ProgressBar Height="13"
                                                                  Minimum="0"
                                                                  Maximum="100"
@@ -1580,21 +1772,21 @@
                                                                Foreground="#FFFFFF" />
                                                 </Grid>
 
-                                                <TextBlock Grid.Column="2"
+                                                <TextBlock Grid.Column="4"
                                                            Text="{Binding SizeFormatted}"
                                                            HorizontalAlignment="Right"
                                                            VerticalAlignment="Center"
                                                            FontWeight="SemiBold"
                                                            Foreground="{DynamicResource PrimaryTextBrush}" />
 
-                                                <TextBlock Grid.Column="3"
+                                                <TextBlock Grid.Column="6"
                                                            Text="{Binding FileCountFormatted}"
                                                            HorizontalAlignment="Right"
                                                            VerticalAlignment="Center"
                                                            FontSize="11"
                                                            Foreground="{DynamicResource SecondaryTextBrush}" />
 
-                                                <TextBlock Grid.Column="4"
+                                                <TextBlock Grid.Column="8"
                                                            Text="{Binding FolderCountFormatted}"
                                                            HorizontalAlignment="Right"
                                                            VerticalAlignment="Center"
@@ -1745,8 +1937,8 @@
                     </Border>
                 </Grid>
             </DockPanel>
-			
-			<!-- VUE 5 : AVANCÉ (RUNTIMES & MAINTENANCE) -->
+
+            <!-- VUE 5 : AVANCÉ (RUNTIMES & MAINTENANCE) -->
             <DockPanel x:Name="AdvancedView" Visibility="Collapsed">
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                     <TextBox x:Name="AdvancedFilterBox"
@@ -1806,6 +1998,629 @@
                     </Grid>
                 </ScrollViewer>
             </DockPanel>
+
+            <!-- VUE 6 : SCANNER RÉSEAU (FAÇON ADVANCED IP SCANNER) -->
+            <DockPanel x:Name="NetworkScanView" Visibility="Collapsed">
+                <!-- Bandeau 1 : Plage IP, Analyser / Arrêter, Pause, IP, C, Déplier / Replier -->
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8"
+                        Margin="0,0,0,6">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                <Button x:Name="StartNetScanBtn"
+                                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                                        MinHeight="30"
+                                        Padding="14,4"
+                                        Margin="0,0,6,0"
+                                        Click="OnStartNetScanClick">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Width="12" Height="12"
+                                              Stretch="Uniform"
+                                              Margin="0,0,6,0"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              Data="M8,5.14V19.14L19,12.14L8,5.14Z" />
+                                        <TextBlock Text="{DynamicResource net_scan_btn}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button x:Name="StopNetScanBtn"
+                                        Style="{StaticResource DangerButtonStyle}"
+                                        MinHeight="30"
+                                        Padding="14,4"
+                                        Margin="0,0,6,0"
+                                        Visibility="Collapsed"
+                                        Click="OnStopNetScanClick">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Width="10" Height="10"
+                                                Background="White"
+                                                CornerRadius="1.5"
+                                                Margin="0,0,6,0" />
+                                        <TextBlock Text="{DynamicResource net_stop_btn}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button x:Name="PauseNetScanBtn"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        MinWidth="34"
+                                        MinHeight="30"
+                                        Padding="8,4"
+                                        Margin="0,0,8,0"
+                                        IsEnabled="False"
+                                        ToolTip="{DynamicResource net_pause_tooltip}"
+                                        Click="OnPauseNetScanClick">
+                                    <TextBlock Text="❚❚" FontSize="11" FontWeight="Bold" />
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Content="IP"
+                                        FontWeight="Bold"
+                                        MinWidth="34"
+                                        MinHeight="30"
+                                        Padding="8,4"
+                                        Margin="0,0,4,0"
+                                        ToolTip="{DynamicResource net_subnet_tooltip}"
+                                        Click="OnFillLocalSubnetClick" />
+
+                                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Content="C"
+                                        FontWeight="Bold"
+                                        MinWidth="34"
+                                        MinHeight="30"
+                                        Padding="8,4"
+                                        Margin="0,0,8,0"
+                                        ToolTip="{DynamicResource net_class_c_tooltip}"
+                                        Click="OnFillClassCRangeClick" />
+
+                                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Content="{DynamicResource expand_all_btn}"
+                                        MinHeight="30"
+                                        Padding="9,4"
+                                        Margin="0,0,4,0"
+                                        Click="OnExpandAllNetHostsClick" />
+
+                                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Content="{DynamicResource collapse_all_btn}"
+                                        MinHeight="30"
+                                        Padding="9,4"
+                                        Margin="0,0,10,0"
+                                        Click="OnCollapseAllNetHostsClick" />
+                            </StackPanel>
+
+                            <TextBox x:Name="NetworkRangeBox"
+                                     local:WatermarkHelper.Watermark="{DynamicResource net_range_placeholder}"
+                                     VerticalContentAlignment="Center"
+                                     FontFamily="Consolas"
+                                     FontSize="12.5"
+                                     Padding="8,4"
+                                     KeyDown="OnNetworkRangeBoxKeyDown" />
+                        </DockPanel>
+
+                        <DockPanel Grid.Row="1" Margin="0,7,0,0">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                <RadioButton x:Name="NetResultsSubTab"
+                                             Content="{DynamicResource net_tab_results}"
+                                             IsChecked="True"
+                                             Padding="10,4"
+                                             Margin="0,0,6,0"
+                                             Checked="OnNetworkSubTabChanged" />
+                                <RadioButton x:Name="NetFavoritesSubTab"
+                                             Content="{DynamicResource net_tab_favorites}"
+                                             Padding="10,4"
+                                             Margin="0,0,12,0"
+                                             Checked="OnNetworkSubTabChanged" />
+                            </StackPanel>
+
+                            <Grid VerticalAlignment="Center">
+                                <TextBox x:Name="NetworkFilterBox"
+                                         local:WatermarkHelper.Watermark="{DynamicResource net_filter_placeholder}"
+                                         VerticalContentAlignment="Center"
+                                         Padding="7,4,26,4"
+                                         TextChanged="OnNetworkFilterChanged" />
+                                <Button x:Name="ClearNetworkFilterBtn"
+                                        Content="×"
+                                        FontSize="14"
+                                        FontWeight="Bold"
+                                        Width="20"
+                                        Height="20"
+                                        Padding="0,-2,0,0"
+                                        Margin="0,0,4,0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        BorderThickness="0"
+                                        Background="Transparent"
+                                        Visibility="Collapsed"
+                                        Click="OnClearNetworkFilterClick" />
+                            </Grid>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Bandeau 2 : Lister les ports ouverts & Tester un port spécifique -->
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,6"
+                        Margin="0,0,0,8">
+                    <DockPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource net_ports_target_label}"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0" />
+
+                            <TextBox x:Name="PortTestIpBox"
+                                     Width="155"
+                                     FontFamily="Consolas"
+                                     FontSize="12.5"
+                                     local:WatermarkHelper.Watermark="{DynamicResource net_ports_target_placeholder}"
+                                     VerticalContentAlignment="Center"
+                                     Padding="7,4"
+                                     Margin="0,0,8,0" />
+
+                            <Button x:Name="ListOpenPortsBtn"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    MinHeight="30"
+                                    Padding="11,4"
+                                    Margin="0,0,10,0"
+                                    Click="OnListOpenPortsClick">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Width="13" Height="13"
+                                          Stretch="Uniform"
+                                          Margin="0,0,6,0"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Data="M3,4H21V8H3V4M3,10H21V14H3V10M3,16H21V20H3V16M5,5V7H7V5H5M5,11V13H7V11H5M5,17V19H7V17H5Z" />
+                                    <TextBlock Text="{DynamicResource net_list_ports_btn}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Border Width="1"
+                                    Height="20"
+                                    Background="{DynamicResource CardBorderBrush}"
+                                    Margin="0,0,10,0" />
+
+                            <TextBox x:Name="PortTestNumberBox"
+                                     Width="120"
+                                     FontFamily="Consolas"
+                                     FontSize="12.5"
+                                     local:WatermarkHelper.Watermark="{DynamicResource net_port_input_placeholder}"
+                                     VerticalContentAlignment="Center"
+                                     Padding="7,4"
+                                     Margin="0,0,6,0"
+                                     KeyDown="OnPortTestNumberBoxKeyDown" />
+
+                            <Button x:Name="TestSinglePortBtn"
+                                    Style="{StaticResource PrimaryAccentButtonStyle}"
+                                    MinHeight="30"
+                                    Padding="12,4"
+                                    Margin="0,0,10,0"
+                                    Click="OnTestSinglePortClick">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Width="13" Height="13"
+                                          Stretch="Uniform"
+                                          Margin="0,0,6,0"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Data="M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2M11,16.5L18,9.5L16.59,8.09L11,13.67L7.91,10.59L6.5,12L11,16.5Z" />
+                                    <TextBlock Text="{DynamicResource net_test_port_btn}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <Border x:Name="PortTestResultBadge"
+                                Visibility="Collapsed"
+                                CornerRadius="4"
+                                Padding="9,4"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Left">
+                            <TextBlock x:Name="PortTestResultText"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Border>
+                    </DockPanel>
+                </Border>
+
+                <!-- Tableau hiérarchique aligné des périphériques et services -->
+                <Border Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="6">
+                    <DockPanel>
+                        <!-- En-têtes de colonnes redimensionnables -->
+                        <Grid x:Name="NetworkHeaderGrid" DockPanel.Dock="Top" Margin="2,2,18,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="58" MinWidth="42" />
+                                <ColumnDefinition Width="5" />
+                                <ColumnDefinition Width="1.2*" MinWidth="90" />
+                                <ColumnDefinition Width="5" />
+                                <ColumnDefinition Width="145" MinWidth="95" />
+                                <ColumnDefinition Width="5" />
+                                <ColumnDefinition Width="1.5*" MinWidth="100" />
+                                <ColumnDefinition Width="5" />
+                                <ColumnDefinition Width="155" MinWidth="110" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="1" Text="{DynamicResource net_col_status}" FontWeight="Bold" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <GridSplitter Grid.Column="2" Style="{StaticResource ColumnHeaderSplitterStyle}" />
+                            <TextBlock Grid.Column="3" Text="{DynamicResource net_col_name}" FontWeight="Bold" FontSize="11.5" Margin="4,0,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <GridSplitter Grid.Column="4" Style="{StaticResource ColumnHeaderSplitterStyle}" />
+                            <TextBlock Grid.Column="5" Text="{DynamicResource net_col_ip}" FontWeight="Bold" FontSize="11.5" Margin="4,0,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <GridSplitter Grid.Column="6" Style="{StaticResource ColumnHeaderSplitterStyle}" />
+                            <TextBlock Grid.Column="7" Text="{DynamicResource net_col_vendor}" FontWeight="Bold" FontSize="11.5" Margin="4,0,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <GridSplitter Grid.Column="8" Style="{StaticResource ColumnHeaderSplitterStyle}" />
+                            <TextBlock Grid.Column="9" Text="{DynamicResource net_col_mac}" FontWeight="Bold" FontSize="11.5" Margin="4,0,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </Grid>
+
+                        <TreeView x:Name="NetworkResultsTree"
+                                  Tag="{x:Reference NetworkHeaderGrid}"
+                                  Background="Transparent"
+                                  BorderThickness="0"
+                                  HorizontalContentAlignment="Stretch"
+                                  SelectedItemChanged="OnNetworkTreeSelectedItemChanged">
+                            <TreeView.ItemContainerStyle>
+                                <Style TargetType="TreeViewItem">
+                                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="TreeViewItem">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="20" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+
+                                                    <!-- Flèche déplier/replier -->
+                                                    <ToggleButton x:Name="Expander"
+                                                                  Grid.Row="0"
+                                                                  Grid.Column="0"
+                                                                  Width="16"
+                                                                  Height="16"
+                                                                  Focusable="False"
+                                                                  ClickMode="Press"
+                                                                  IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
+                                                                  Background="Transparent"
+                                                                  BorderThickness="0">
+                                                        <ToggleButton.Template>
+                                                            <ControlTemplate TargetType="ToggleButton">
+                                                                <Border Background="Transparent" Padding="3">
+                                                                    <Path x:Name="ExpandArrow"
+                                                                          Width="7"
+                                                                          Height="7"
+                                                                          Stretch="Uniform"
+                                                                          Fill="{DynamicResource SecondaryTextBrush}"
+                                                                          Data="M0,0 L6,4 L0,8 Z" />
+                                                                </Border>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsChecked" Value="True">
+                                                                        <Setter TargetName="ExpandArrow" Property="Data" Value="M0,0 L8,0 L4,6 Z" />
+                                                                    </Trigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </ToggleButton.Template>
+                                                    </ToggleButton>
+
+                                                    <!-- Ligne de contenu pleine largeur -->
+                                                    <Border x:Name="Bd"
+                                                            Grid.Row="0"
+                                                            Grid.Column="1"
+                                                            Background="{TemplateBinding Background}"
+                                                            CornerRadius="4"
+                                                            Padding="0,3">
+                                                        <ContentPresenter x:Name="PART_Header"
+                                                                          ContentSource="Header"
+                                                                          HorizontalAlignment="Stretch" />
+                                                    </Border>
+
+                                                    <!-- Sous-éléments (services / ports) -->
+                                                    <ItemsPresenter x:Name="ItemsHost"
+                                                                    Grid.Row="1"
+                                                                    Grid.Column="1" />
+                                                </Grid>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="HasItems" Value="False">
+                                                        <Setter TargetName="Expander" Property="Visibility" Value="Hidden" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsExpanded" Value="False">
+                                                        <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="#0284C7" />
+                                                        <Setter Property="Foreground" Value="White" />
+                                                    </Trigger>
+                                                    <MultiTrigger>
+                                                        <MultiTrigger.Conditions>
+                                                            <Condition Property="IsMouseOver" Value="True" />
+                                                            <Condition Property="IsSelected" Value="False" />
+                                                        </MultiTrigger.Conditions>
+                                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBgBrush}" />
+                                                    </MultiTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </TreeView.ItemContainerStyle>
+
+                            <TreeView.Resources>
+                                <!-- Ligne Hôte / Équipement réseau -->
+                                <HierarchicalDataTemplate DataType="{x:Type services:NetworkDeviceNode}"
+                                                          ItemsSource="{Binding Services}">
+                                    <Grid Background="Transparent"
+                                          Tag="{Binding}"
+                                          MouseLeftButtonDown="OnNetworkDeviceDoubleClick"
+                                          MouseRightButtonUp="OnNetworkDeviceRightClick">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="{Binding Tag.ColumnDefinitions[1].Width, RelativeSource={RelativeSource AncestorType=TreeView}}" />
+                                            <ColumnDefinition Width="5" />
+                                            <ColumnDefinition Width="{Binding Tag.ColumnDefinitions[3].Width, RelativeSource={RelativeSource AncestorType=TreeView}}" />
+                                            <ColumnDefinition Width="5" />
+                                            <ColumnDefinition Width="{Binding Tag.ColumnDefinitions[5].Width, RelativeSource={RelativeSource AncestorType=TreeView}}" />
+                                            <ColumnDefinition Width="5" />
+                                            <ColumnDefinition Width="{Binding Tag.ColumnDefinitions[7].Width, RelativeSource={RelativeSource AncestorType=TreeView}}" />
+                                            <ColumnDefinition Width="5" />
+                                            <ColumnDefinition Width="{Binding Tag.ColumnDefinitions[9].Width, RelativeSource={RelativeSource AncestorType=TreeView}}" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Width="15" Height="15"
+                                                  Stretch="Uniform"
+                                                  Fill="{Binding StatusBrush}"
+                                                  Data="M21,16H3V4H21M21,2H3C1.89,2 1,2.89 1,4V16A2,2 0 0,0 3,18H10V20H8V22H16V20H14V18H21A2,2 0 0,0 23,16V4C23,2.89 22.1,2 21,2Z" />
+                                            <TextBlock Text="{Binding FavoriteGlyph}"
+                                                       Margin="5,0,0,0"
+                                                       FontSize="11.5"
+                                                       Foreground="#F59E0B"
+                                                       Cursor="Hand"
+                                                       MouseLeftButtonUp="OnToggleFavoriteStarClick" />
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding HostName}"
+                                                   FontWeight="SemiBold"
+                                                   Margin="4,0,8,0"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+
+                                        <TextBlock Grid.Column="4"
+                                                   Text="{Binding IpAddress}"
+                                                   FontFamily="Consolas"
+                                                   Margin="4,0,8,0"
+                                                   VerticalAlignment="Center" />
+
+                                        <TextBlock Grid.Column="6"
+                                                   Text="{Binding Vendor}"
+                                                   Margin="4,0,8,0"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True">
+                                                            <Setter Property="Foreground" Value="White" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+
+                                        <TextBlock Grid.Column="8"
+                                                   Text="{Binding MacAddress}"
+                                                   FontFamily="Consolas"
+                                                   Margin="4,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </HierarchicalDataTemplate>
+
+                                <!-- Ligne Service / Port ouvert -->
+                                <DataTemplate DataType="{x:Type services:NetworkServiceNode}">
+                                    <StackPanel Orientation="Horizontal"
+                                                Margin="22,1,4,1"
+                                                Background="Transparent"
+                                                Cursor="Hand"
+                                                Tag="{Binding}"
+                                                MouseLeftButtonDown="OnNetworkServiceDoubleClick">
+                                        <TextBlock Text="{Binding IconGlyph}"
+                                                   Foreground="{Binding IconBrush}"
+                                                   Margin="0,0,6,0"
+                                                   FontSize="12" />
+                                        <TextBlock Text="{Binding DisplayText}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </TreeView.Resources>
+                        </TreeView>
+                    </DockPanel>
+                </Border>
+            </DockPanel>
+
+            <!-- VUE 7 : MENU OUTILS (2 COLONNES) -->
+            <ScrollViewer x:Name="ToolsView"
+                          Visibility="Collapsed"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="1040" Margin="4,4,4,12">
+                    <!-- En-tête du menu Outils -->
+                    <Border Background="{DynamicResource CardBgBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="16,12"
+                            Margin="6,0,6,10">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource tools_header_title}"
+                                       FontSize="17"
+                                       FontWeight="Bold" />
+                            <TextBlock Text="{DynamicResource tools_header_subtitle}"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Grille sur 2 colonnes -->
+                    <UniformGrid Columns="2">
+                        <!-- 1. Raccourcis -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolShortcutsClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#0284C7">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource tool_shortcuts_title}" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="{DynamicResource tool_shortcuts_desc}"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 2. Debloat -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolDebloatClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#2563EB">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M19.36,2.72L20.78,4.14L15.06,9.85C16.13,11.39 16.28,13.24 15.38,14.44L9.06,8.12C10.26,7.22 12.11,7.37 13.65,8.44L19.36,2.72M5.93,17.57C3.92,15.56 2.69,13.16 2.35,10.92L7.23,8.83L14.67,16.27L12.58,21.15C10.34,20.81 7.94,19.58 5.93,17.57Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource tool_debloat_title}" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="{DynamicResource tool_debloat_desc}"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 3. Renamer (à venir) -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolRenamerClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#7C3AED">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M17,7H22V17H17V19A1,1 0 0,0 18,20H20V22H17.5C16.95,22 16,21.55 16,21C16,21.55 15.05,22 14.5,22H12V20H14A1,1 0 0,0 15,19V5A1,1 0 0,0 14,4H12V2H14.5C15.05,2 16,2.45 16,3C16,2.45 16.95,2 17.5,2H20V4H18A1,1 0 0,0 17,5V7M2,7H13V9H4V15H13V17H2V7M20,15V9H17V15H20Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+										<TextBlock Text="{DynamicResource tool_renamer_title}" FontSize="15" FontWeight="Bold" />
+										<TextBlock Text="{DynamicResource tool_renamer_desc}"
+												   Foreground="{DynamicResource SecondaryTextBrush}"
+												   TextWrapping="Wrap"
+												   Margin="0,3,0,0" />
+									</StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 4. Cleaner (à venir) -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolCleanerClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#0D9488">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M15,16H19V18H15V16M15,8H22V10H15V8M15,12H21V14H15V12M3,18A2,2 0 0,0 5,20H11A2,2 0 0,0 13,18V8H3V18M14,5H11L10,4H6L5,5H2V7H14V5Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource tool_cleaner_title}" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="{DynamicResource tool_cleaner_desc}"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 5. Doublons -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenDuplicateFinderClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#16A34A">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource tool_duplicates_title}" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="{DynamicResource tool_duplicates_desc}"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 6. Dossiers vides -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenEmptyFoldersClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#D97706">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M20,18H4V8H20M20,6H12L10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource tool_empty_title}" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="{DynamicResource tool_empty_desc}"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                    </UniformGrid>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
     </DockPanel>
 </Window>
