@@ -51,16 +51,50 @@ public partial class HardwareMonitorWindow : Window
 
             CpuTempSummaryText.Text = snap.CpuMaxTempC.HasValue ? $"{snap.CpuMaxTempC.Value:F1} °C" : "N/A";
             GpuTempSummaryText.Text = snap.GpuMaxTempC.HasValue ? $"{snap.GpuMaxTempC.Value:F1} °C" : "N/A";
-            FanMaxSummaryText.Text = snap.MaxFanRpm.HasValue ? $"{snap.MaxFanRpm.Value:N0} RPM" : "N/A";
 
-            if (snap.UsedFallbackWmi)
+            if (snap.MaxFanRpm.HasValue)
+                FanMaxSummaryText.Text = $"{snap.MaxFanRpm.Value:N0} RPM";
+            else if (snap.HasZeroRpmFansOnly && !snap.NeedsAdminForFullSensors)
+                FanMaxSummaryText.Text = Res("hw_fan_zero_stop");
+            else
+                FanMaxSummaryText.Text = "N/A";
+
+            if (snap.NeedsAdminForFullSensors)
+            {
+                RelaunchAdminBtn.Visibility = Visibility.Visible;
                 SensorsStatusText.Text = Res("hw_wmi_fallback_hint");
+            }
+            else
+            {
+                RelaunchAdminBtn.Visibility = Visibility.Collapsed;
+            }
 
             ApplyFilter();
         }
         finally
         {
             _isPolling = false;
+        }
+    }
+
+    private void OnRelaunchAsAdminClick(object sender, RoutedEventArgs e)
+    {
+        string? exePath = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(exePath))
+            return;
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exePath)
+            {
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+            Application.Current.Shutdown();
+        }
+        catch
+        {
+            // Élévation UAC annulée par l'utilisateur
         }
     }
 

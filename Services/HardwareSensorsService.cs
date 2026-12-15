@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Management;
+using System.Security.Principal;
 using System.Windows.Media;
 using LibreHardwareMonitor.Hardware;
 
@@ -90,7 +91,8 @@ public sealed class HardwareSensorsSnapshot
     public float? CpuMaxTempC { get; init; }
     public float? GpuMaxTempC { get; init; }
     public int? MaxFanRpm { get; init; }
-    public bool UsedFallbackWmi { get; init; }
+    public bool HasZeroRpmFansOnly { get; init; }
+    public bool NeedsAdminForFullSensors { get; init; }
 }
 
 public sealed class HardwareSensorsService : IDisposable
@@ -98,6 +100,19 @@ public sealed class HardwareSensorsService : IDisposable
     private Computer? _computer;
     private readonly Dictionary<string, (float Min, float Max)> _sessionMinMax = new(StringComparer.Ordinal);
     private bool _lhmUnavailable;
+
+    public static bool IsAdministrator()
+    {
+        try
+        {
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     private void EnsureComputerInitialized()
     {
@@ -134,7 +149,7 @@ public sealed class HardwareSensorsService : IDisposable
         {
             EnsureComputerInitialized();
             var items = new List<SensorReadingItem>();
-            bool usedWmiFallback = false;
+            bool isAdmin = IsAdministrator();
 
             if (_computer is not null)
             {
@@ -145,41 +160,54 @@ public sealed class HardwareSensorsService : IDisposable
                 }
                 catch
                 {
-                    // Repli sur WMI ci-dessous
+                    // Repli WMI ci-dessous
                 }
             }
 
-            if (items.Count == 0)
-            {
-                usedWmiFallback = true;
-                CollectWmiFallbackSensors(items, isFrench);
-            }
+            float? cpuTemp = FindCpuTemperature(items);
 
-            float? cpuTemp = items
-                .Where(s => s.Unit == "°C" && s.HardwareCategory.Contains("CPU", StringComparison.OrdinalIgnoreCase))
-                .Select(s => s.RawValue)
-                .Max();
+            // Compléter avec les zones thermiques ACPI WMI si aucune sonde CPU n'a été lue
+            if (!cpuTemp.HasValue)
+            {
+                CollectWmiFallbackSensors(items, isFrench);
+                cpuTemp = FindCpuTemperature(items)
+                          ?? items.Where(s => s.Unit == "°C" && s.HardwareName.Contains("ACPI", StringComparison.OrdinalIgnoreCase))
+                                  .Select(s => s.RawValue)
+                                  .Max();
+            }
 
             float? gpuTemp = items
                 .Where(s => s.Unit == "°C" && s.HardwareCategory.Contains("GPU", StringComparison.OrdinalIgnoreCase))
                 .Select(s => s.RawValue)
                 .Max();
 
-            int? maxFan = items
+            var fanValues = items
                 .Where(s => s.Unit == "RPM" && s.RawValue.HasValue)
-                .Select(s => (int?)Math.Round(s.RawValue!.Value))
-                .Max();
+                .Select(s => (int)Math.Round(s.RawValue!.Value))
+                .ToList();
+
+            int? activeMaxFan = fanValues.Where(v => v > 0).Select(v => (int?)v).Max();
+            bool hasZeroFansOnly = !activeMaxFan.HasValue && fanValues.Count > 0;
+            bool needsAdmin = !isAdmin && (!cpuTemp.HasValue || !activeMaxFan.HasValue);
 
             return new HardwareSensorsSnapshot
             {
                 Sensors = items,
                 CpuMaxTempC = cpuTemp,
                 GpuMaxTempC = gpuTemp,
-                MaxFanRpm = maxFan,
-                UsedFallbackWmi = usedWmiFallback
+                MaxFanRpm = activeMaxFan,
+                HasZeroRpmFansOnly = hasZeroFansOnly,
+                NeedsAdminForFullSensors = needsAdmin
             };
         });
     }
+
+    private static float? FindCpuTemperature(IEnumerable<SensorReadingItem> items) =>
+        items.Where(s => s.Unit == "°C" &&
+                         (s.HardwareCategory.Equals("CPU", StringComparison.OrdinalIgnoreCase) ||
+                          s.SensorName.Contains("CPU", StringComparison.OrdinalIgnoreCase)))
+             .Select(s => s.RawValue)
+             .Max();
 
     private void CollectHardwareRecursive(IHardware hw, List<SensorReadingItem> sink, bool isFrench)
     {

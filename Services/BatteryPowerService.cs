@@ -48,6 +48,11 @@ public sealed class BatteryAndPowerReport
 
 public class BatteryPowerService
 {
+    static BatteryPowerService()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    }
+
     public Task<BatteryAndPowerReport> CollectReportAsync(bool isFrench)
     {
         return Task.Run(() =>
@@ -63,6 +68,7 @@ public class BatteryPowerService
             int cycles = 0;
             var history = new List<BatteryHistoryEntry>();
 
+            // 1. Rapport officiel Windows (powercfg /batteryreport /xml)
             try
             {
                 RunProcessCapture($"powercfg.exe /batteryreport /xml /output \"{tempXml}\"");
@@ -75,20 +81,23 @@ public class BatteryPowerService
                     if (batEl is not null)
                     {
                         hasBattery = true;
-                        batName = batEl.Element(ns + "Id")?.Value?.Trim() ?? "Battery";
-                        manufacturer = batEl.Element(ns + "Manufacturer")?.Value?.Trim() ?? "—";
-                        serial = batEl.Element(ns + "SerialNumber")?.Value?.Trim() ?? "—";
-                        chemistry = batEl.Element(ns + "Chemistry")?.Value?.Trim() ?? "—";
+                        batName = (batEl.Element(ns + "Id")?.Value ?? batEl.Element(ns + "Name")?.Value ?? string.Empty).Trim();
+                        manufacturer = (batEl.Element(ns + "Manufacturer")?.Value ?? string.Empty).Trim();
+                        serial = (batEl.Element(ns + "SerialNumber")?.Value ?? string.Empty).Trim();
+                        chemistry = (batEl.Element(ns + "Chemistry")?.Value ?? string.Empty).Trim();
                         _ = long.TryParse(batEl.Element(ns + "DesignCapacity")?.Value, out designMwh);
                         _ = long.TryParse(batEl.Element(ns + "FullChargeCapacity")?.Value, out fullMwh);
                         _ = int.TryParse(batEl.Element(ns + "CycleCount")?.Value, out cycles);
                     }
 
-                    foreach (XElement entryEl in doc.Descendants(ns + "HistoryEntry").TakeLast(20))
+                    foreach (XElement entryEl in doc.Descendants(ns + "HistoryEntry").TakeLast(25))
                     {
-                        string startDate = entryEl.Attribute("StartDate")?.Value ?? string.Empty;
-                        _ = long.TryParse(entryEl.Attribute("FullChargeCapacity")?.Value, out long histFull);
-                        _ = long.TryParse(entryEl.Attribute("DesignCapacity")?.Value, out long histDesign);
+                        string startDate = (entryEl.Attribute("StartDate")?.Value ?? entryEl.Element(ns + "StartDate")?.Value ?? string.Empty).Trim();
+                        string rawFull = entryEl.Attribute("FullChargeCapacity")?.Value ?? entryEl.Element(ns + "FullChargeCapacity")?.Value ?? "0";
+                        string rawDesign = entryEl.Attribute("DesignCapacity")?.Value ?? entryEl.Element(ns + "DesignCapacity")?.Value ?? "0";
+
+                        _ = long.TryParse(rawFull, out long histFull);
+                        _ = long.TryParse(rawDesign, out long histDesign);
                         if (histFull > 0)
                             history.Add(new BatteryHistoryEntry(startDate, histFull, histDesign > 0 ? histDesign : designMwh));
                     }
@@ -96,22 +105,36 @@ public class BatteryPowerService
             }
             catch
             {
-                // Ignoré
+                // Repli WMI ci-dessous
             }
             finally
             {
                 try { if (File.Exists(tempXml)) File.Delete(tempXml); } catch { }
             }
 
+            // 2. Complément / repli matériel direct via root\WMI (capacités & cycles ACPI)
+            QueryRootWmiBattery(
+                ref hasBattery,
+                ref batName,
+                ref manufacturer,
+                ref serial,
+                ref designMwh,
+                ref fullMwh,
+                ref cycles);
+
+            // 3. État de charge en temps réel via Win32_Battery
             int chargePct = 0;
             string statusLabel = isFrench ? "Secteur (PC fixe)" : "AC Power (Desktop)";
 
             try
             {
-                using var searcher = new ManagementObjectSearcher("SELECT EstimatedChargeRemaining, BatteryStatus FROM Win32_Battery");
+                using var searcher = new ManagementObjectSearcher("SELECT Name, EstimatedChargeRemaining, BatteryStatus FROM Win32_Battery");
                 foreach (ManagementBaseObject obj in searcher.Get())
                 {
                     hasBattery = true;
+                    if (string.IsNullOrWhiteSpace(batName))
+                        batName = obj["Name"]?.ToString()?.Trim() ?? "Battery";
+
                     if (obj["EstimatedChargeRemaining"] is ushort rem)
                         chargePct = Math.Min(100, (int)rem);
 
@@ -154,7 +177,7 @@ public class BatteryPowerService
             return new BatteryAndPowerReport
             {
                 HasBattery = hasBattery,
-                BatteryName = batName,
+                BatteryName = string.IsNullOrWhiteSpace(batName) ? "Battery" : batName,
                 Manufacturer = manufacturer,
                 Chemistry = chemistry,
                 SerialNumber = serial,
@@ -169,6 +192,68 @@ public class BatteryPowerService
                 HiberFileBytes = hiberBytes
             };
         });
+    }
+
+    private static void QueryRootWmiBattery(
+        ref bool hasBattery,
+        ref string batName,
+        ref string manufacturer,
+        ref string serial,
+        ref long designMwh,
+        ref long fullMwh,
+        ref int cycles)
+    {
+        try
+        {
+            if (designMwh <= 0 || string.IsNullOrWhiteSpace(manufacturer))
+            {
+                using var staticSearcher = new ManagementObjectSearcher(@"root\WMI", "SELECT DeviceName, ManufactureName, SerialNumber, DesignedCapacity FROM BatteryStaticData");
+                foreach (ManagementBaseObject obj in staticSearcher.Get())
+                {
+                    hasBattery = true;
+                    if (designMwh <= 0 && obj["DesignedCapacity"] is uint dc && dc > 0)
+                        designMwh = dc;
+                    if (string.IsNullOrWhiteSpace(batName))
+                        batName = obj["DeviceName"]?.ToString()?.Trim() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(manufacturer))
+                        manufacturer = obj["ManufactureName"]?.ToString()?.Trim() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(serial))
+                        serial = obj["SerialNumber"]?.ToString()?.Trim() ?? string.Empty;
+                    break;
+                }
+            }
+
+            if (fullMwh <= 0)
+            {
+                using var fullSearcher = new ManagementObjectSearcher(@"root\WMI", "SELECT FullChargedCapacity FROM BatteryFullChargedCapacity");
+                foreach (ManagementBaseObject obj in fullSearcher.Get())
+                {
+                    if (obj["FullChargedCapacity"] is uint fc && fc > 0)
+                    {
+                        hasBattery = true;
+                        fullMwh = fc;
+                        break;
+                    }
+                }
+            }
+
+            if (cycles <= 0)
+            {
+                using var cycleSearcher = new ManagementObjectSearcher(@"root\WMI", "SELECT CycleCount FROM BatteryCycleCount");
+                foreach (ManagementBaseObject obj in cycleSearcher.Get())
+                {
+                    if (obj["CycleCount"] is uint cc && cc > 0)
+                    {
+                        cycles = (int)cc;
+                        break;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Ignoré si non exposé par le pilote ACPI
+        }
     }
 
     private static List<PowerSchemeOption> QueryPowerSchemes()
@@ -195,7 +280,6 @@ public class BatteryPowerService
     public Task<bool> ActivateHighPerformanceAsync() =>
         Task.Run(() =>
         {
-            // GUID standard Windows "Performances élevées"
             const string highPerfGuid = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
             if (RunProcessExitCode($"powercfg.exe /setactive {highPerfGuid}") == 0)
                 return true;
@@ -226,7 +310,7 @@ public class BatteryPowerService
             if (p is null)
                 return string.Empty;
             string text = p.StandardOutput.ReadToEnd();
-            p.WaitForExit(6000);
+            p.WaitForExit(8000);
             return text;
         }
         catch

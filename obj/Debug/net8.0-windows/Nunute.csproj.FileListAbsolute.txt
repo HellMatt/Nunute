@@ -133,3 +133,7 @@ E:\Nunute\obj\Debug\net8.0-windows\HardwareMonitorWindow.baml
 E:\Nunute\obj\Debug\net8.0-windows\ReliabilityWindow.baml
 E:\Nunute\obj\Debug\net8.0-windows\ServicesAndTasksWindow.baml
 E:\Nunute\obj\Debug\net8.0-windows\Nunute.csproj.Up2Date
+E:\Nunute\obj\Debug\net8.0-windows\DriversAndDevicesWindow.g.cs
+E:\Nunute\obj\Debug\net8.0-windows\IpProfileSwitcherWindow.g.cs
+E:\Nunute\obj\Debug\net8.0-windows\DriversAndDevicesWindow.baml
+E:\Nunute\obj\Debug\net8.0-windows\IpProfileSwitcherWindow.baml

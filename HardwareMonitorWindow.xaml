@@ -124,6 +124,13 @@
         <!-- Barre inférieure -->
         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button x:Name="RelaunchAdminBtn"
+                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                        Content="{DynamicResource hw_relaunch_admin_btn}"
+                        Padding="12,5"
+                        Margin="0,0,6,0"
+                        Visibility="Collapsed"
+                        Click="OnRelaunchAsAdminClick" />
                 <Button Style="{StaticResource SecondaryActionButtonStyle}"
                         Content="{DynamicResource hw_reset_minmax_btn}"
                         Padding="12,5"

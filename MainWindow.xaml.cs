@@ -4251,4 +4251,15 @@ public partial class MainWindow : Window
         win.ShowDialog();
     }
 	
+	private void OnOpenDriversAndDevicesClick(object sender, RoutedEventArgs e)
+    {
+        var win = new DriversAndDevicesWindow { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void OnOpenIpProfileSwitcherClick(object sender, RoutedEventArgs e)
+    {
+        var win = new IpProfileSwitcherWindow { Owner = this };
+        win.ShowDialog();
+    }
 }

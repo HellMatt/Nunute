@@ -1,0 +1,314 @@
+<Window x:Class="Nunute.DriversAndDevicesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Nunute"
+        Title="{DynamicResource drv_window_title}"
+        Width="1080"
+        Height="670"
+        MinWidth="900"
+        MinHeight="540"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        FontFamily="Segoe UI"
+        FontSize="12.5"
+        Icon="Assets/nunute-icon-256.png">
+
+    <DockPanel Margin="12">
+        <!-- Cartes de synthèse -->
+        <UniformGrid DockPanel.Dock="Top" Columns="3" Margin="0,0,0,8">
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,8"
+                    Margin="0,0,6,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource drv_card_errors}"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               FontSize="11.5" />
+                    <TextBlock x:Name="ErrorDevicesCountText"
+                               Text="0"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="#22C55E"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,8"
+                    Margin="3,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource drv_card_total_pnp}"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               FontSize="11.5" />
+                    <TextBlock x:Name="TotalDevicesCountText"
+                               Text="0"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="#38BDF8"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,8"
+                    Margin="6,0,0,0">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource drv_card_third_party}"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               FontSize="11.5" />
+                    <TextBlock x:Name="ThirdPartyDriversCountText"
+                               Text="0"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="#F59E0B"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Barre inférieure : Sauvegarde pilotes, Statut, Actualiser, Fermer -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button x:Name="ExportDriversBtn"
+                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                        Padding="13,6"
+                        Margin="0,0,8,0"
+                        Click="OnExportDriversClick">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Path Width="13" Height="13"
+                              Stretch="Uniform"
+                              Margin="0,0,6,0"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Data="M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z" />
+                        <TextBlock Text="{DynamicResource drv_export_all_btn}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="CopyHardwareIdBtn"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource drv_copy_hwid_btn}"
+                        Padding="12,6"
+                        IsEnabled="False"
+                        Click="OnCopyHardwareIdClick" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="RefreshDriversBtn"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_refresh_btn}"
+                        Padding="12,6"
+                        Margin="0,0,8,0"
+                        Click="OnRefreshClick" />
+
+                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                        Content="{DynamicResource sysinfo_close_btn}"
+                        Padding="14,6"
+                        IsCancel="True"
+                        Click="OnCloseClick" />
+            </StackPanel>
+
+            <TextBlock x:Name="DriversStatusText"
+                       VerticalAlignment="Center"
+                       Margin="12,0"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <!-- Onglets : Périphériques PnP & Pilotes signés -->
+        <TabControl x:Name="DriversTabControl"
+                    Background="{DynamicResource WindowBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    SelectionChanged="OnTabChanged">
+            <!-- ONGLET 1 : PÉRIPHÉRIQUES PNP -->
+            <TabItem Header="{DynamicResource drv_tab_devices}" Padding="14,6">
+                <DockPanel Margin="6">
+                    <Border DockPanel.Dock="Top"
+                            Background="{DynamicResource CardBgBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="8"
+                            Margin="0,0,0,8">
+                        <DockPanel>
+                            <CheckBox x:Name="OnlyErrorsCheckBox"
+                                      DockPanel.Dock="Right"
+                                      Content="{DynamicResource drv_only_errors_chk}"
+                                      VerticalAlignment="Center"
+                                      Margin="12,0,4,0"
+                                      Foreground="{DynamicResource PrimaryTextBrush}"
+                                      Click="OnDeviceFilterChanged" />
+
+                            <TextBox x:Name="DeviceSearchBox"
+                                     local:WatermarkHelper.Watermark="{DynamicResource drv_device_search_placeholder}"
+                                     VerticalContentAlignment="Center"
+                                     Padding="7,4"
+                                     TextChanged="OnDeviceSearchChanged" />
+                        </DockPanel>
+                    </Border>
+
+                    <DataGrid x:Name="DevicesGrid"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="{DynamicResource CardBorderBrush}"
+                              Background="{DynamicResource CardBgBrush}"
+                              Foreground="{DynamicResource PrimaryTextBrush}"
+                              RowBackground="{DynamicResource ControlBgBrush}"
+                              AlternatingRowBackground="{DynamicResource CardBgBrush}"
+                              BorderBrush="{DynamicResource CardBorderBrush}"
+                              RowHeaderWidth="0"
+                              SelectionMode="Single"
+                              SelectionChanged="OnDeviceSelectionChanged">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="#0284C7" />
+                                        <Setter Property="Foreground" Value="White" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell">
+                                <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridRow}}" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="Padding" Value="4,3" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="#0284C7" />
+                                        <Setter Property="Foreground" Value="White" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.CellStyle>
+
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{DynamicResource ren_col_status}" Width="185">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StatusLabel}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{Binding StatusBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridCell}}" Value="True">
+                                                            <Setter Property="Foreground" Value="White" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="{DynamicResource disk_col_name}" Binding="{Binding Name}" Width="1.2*" />
+                            <DataGridTextColumn Header="{DynamicResource drv_col_class}" Binding="{Binding PnpClass}" Width="115" />
+                            <DataGridTextColumn Header="{DynamicResource start_col_publisher}" Binding="{Binding Manufacturer}" Width="150" />
+                            <DataGridTextColumn Header="{DynamicResource drv_col_hwid}" Binding="{Binding PrimaryHardwareId}" Width="1.3*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontFamily" Value="Consolas" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="Padding" Value="4,0" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ONGLET 2 : PILOTES INSTALLÉS -->
+            <TabItem Header="{DynamicResource drv_tab_drivers}" Padding="14,6">
+                <DockPanel Margin="6">
+                    <Border DockPanel.Dock="Top"
+                            Background="{DynamicResource CardBgBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="8"
+                            Margin="0,0,0,8">
+                        <DockPanel>
+                            <CheckBox x:Name="ShowMicrosoftDriversCheckBox"
+                                      DockPanel.Dock="Right"
+                                      Content="{DynamicResource drv_show_ms_drivers_chk}"
+                                      VerticalAlignment="Center"
+                                      Margin="12,0,4,0"
+                                      Foreground="{DynamicResource PrimaryTextBrush}"
+                                      Click="OnDriverFilterChanged" />
+
+                            <TextBox x:Name="DriverSearchBox"
+                                     local:WatermarkHelper.Watermark="{DynamicResource drv_driver_search_placeholder}"
+                                     VerticalContentAlignment="Center"
+                                     Padding="7,4"
+                                     TextChanged="OnDriverSearchChanged" />
+                        </DockPanel>
+                    </Border>
+
+                    <DataGrid x:Name="DriversGrid"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="{DynamicResource CardBorderBrush}"
+                              Background="{DynamicResource CardBgBrush}"
+                              Foreground="{DynamicResource PrimaryTextBrush}"
+                              RowBackground="{DynamicResource ControlBgBrush}"
+                              AlternatingRowBackground="{DynamicResource CardBgBrush}"
+                              BorderBrush="{DynamicResource CardBorderBrush}"
+                              RowHeaderWidth="0"
+                              SelectionMode="Single">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="#0284C7" />
+                                        <Setter Property="Foreground" Value="White" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell">
+                                <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridRow}}" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="Padding" Value="4,3" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="#0284C7" />
+                                        <Setter Property="Foreground" Value="White" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.CellStyle>
+
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{DynamicResource disk_col_name}" Binding="{Binding DeviceName}" Width="1.4*" />
+                            <DataGridTextColumn Header="Version" Binding="{Binding DriverVersion}" Width="125" />
+                            <DataGridTextColumn Header="Date" Binding="{Binding DriverDateFormatted}" Width="95" />
+                            <DataGridTextColumn Header="{DynamicResource start_col_publisher}" Binding="{Binding ProviderName}" Width="165" />
+                            <DataGridTextColumn Header="{DynamicResource drv_col_class}" Binding="{Binding DeviceClass}" Width="115" />
+                            <DataGridTextColumn Header="INF" Binding="{Binding InfName}" Width="115" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

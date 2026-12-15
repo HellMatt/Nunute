@@ -33,8 +33,17 @@ public partial class BatteryPowerWindow : Window
             BatteryWearText.Text = _report.DesignCapacityMwh > 0 ? $"{_report.WearPercent:F1} %" : "—";
             BatteryCyclesText.Text = _report.CycleCount > 0 ? _report.CycleCount.ToString("N0") : "—";
             BatteryChargeText.Text = $"{_report.ChargePercent} %";
+
+            var metaParts = new[] { _report.Manufacturer, _report.Chemistry }
+                .Where(s => !string.IsNullOrWhiteSpace(s) && s != "—")
+                .ToArray();
+            string metaLabel = metaParts.Length > 0 ? $" ({string.Join(", ", metaParts)})" : string.Empty;
+            string capLabel = _report.DesignCapacityMwh > 0
+                ? $" — {_report.FullChargeCapacityMwh:N0} / {_report.DesignCapacityMwh:N0} mWh"
+                : string.Empty;
+
             BatteryDetailsSummaryText.Text =
-                $"{_report.BatteryName} ({_report.Manufacturer}, {_report.Chemistry}) — {_report.FullChargeCapacityMwh:N0} / {_report.DesignCapacityMwh:N0} mWh — {_report.PowerSourceStatus}";
+                $"{_report.BatteryName}{metaLabel}{capLabel} — {_report.PowerSourceStatus}";
         }
         else
         {
