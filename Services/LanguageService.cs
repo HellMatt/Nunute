@@ -497,7 +497,6 @@ public class LanguageService
         ["tools_back_btn"] = "← Retour aux Outils",
         ["tools_coming_soon_badge"] = "Bientôt",
         ["tools_coming_soon_status"] = "Le module « {0} » sera ajouté dans la prochaine mise à jour.",
-        ["tools_footer_count"] = "6 utilitaires disponibles dans Outils",
 
         ["tool_shortcuts_title"] = "Raccourcis",
         ["tool_shortcuts_desc"] = "Créer et déployer des raccourcis personnalisés sur le Bureau, le menu Démarrer ou la barre des tâches.",
@@ -642,7 +641,6 @@ public class LanguageService
         ["keys_copy_wifi_btn"] = "Copier le mot de passe Wi-Fi",
         ["keys_copy_all_btn"] = "Tout copier",
         ["keys_wifi_copied_fmt"] = "Mot de passe Wi-Fi copié pour « {0} ».",
-		["tools_footer_count"] = "10 utilitaires disponibles dans Outils",
 
         ["tool_repair_title"] = "Réparation Windows",
         ["tool_repair_desc"] = "Exécuter DISM, sfc /scannow, réinitialiser la pile réseau Winsock/DNS, Windows Update ou le spouleur.",
@@ -1180,7 +1178,6 @@ public class LanguageService
         ["tools_back_btn"] = "← Back to Tools",
         ["tools_coming_soon_badge"] = "Soon",
         ["tools_coming_soon_status"] = "The '{0}' module will be added in the next update.",
-        ["tools_footer_count"] = "6 utilities available in Tools",
 
         ["tool_shortcuts_title"] = "Shortcuts",
         ["tool_shortcuts_desc"] = "Create and deploy custom shortcuts on Desktop, Start Menu, or Taskbar.",
@@ -1325,7 +1322,6 @@ public class LanguageService
         ["keys_copy_wifi_btn"] = "Copy Wi-Fi password",
         ["keys_copy_all_btn"] = "Copy all",
         ["keys_wifi_copied_fmt"] = "Wi-Fi password copied for '{0}'.",
-		["tools_footer_count"] = "10 utilities available in Tools",
 
         ["tool_repair_title"] = "Windows Repair",
         ["tool_repair_desc"] = "Run DISM, sfc /scannow, reset Winsock/DNS network stack, Windows Update, or Print Spooler.",
