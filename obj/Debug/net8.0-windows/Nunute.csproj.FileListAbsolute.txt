@@ -130,7 +130,6 @@ E:\Nunute\obj\Debug\net8.0-windows\Nunute.GeneratedMSBuildEditorConfig.editorcon
 E:\Nunute\obj\Debug\net8.0-windows\Nunute.AssemblyInfoInputs.cache
 E:\Nunute\obj\Debug\net8.0-windows\Nunute.AssemblyInfo.cs
 E:\Nunute\obj\Debug\net8.0-windows\Nunute.csproj.CoreCompileInputs.cache
-E:\Nunute\obj\Debug\net8.0-windows\Nunute.sourcelink.json
 E:\Nunute\obj\Debug\net8.0-windows\Nunute.csproj.Up2Date
 E:\Nunute\obj\Debug\net8.0-windows\Nunute.dll
 E:\Nunute\obj\Debug\net8.0-windows\refint\Nunute.dll
