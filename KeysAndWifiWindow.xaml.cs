@@ -142,6 +142,53 @@ public partial class KeysAndWifiWindow : Window
         Clipboard.SetText(sb.ToString().TrimEnd());
         KeysStatusText.Text = Res("sysinfo_copied_status");
     }
+	
+	private void ApplyWifiFilter()
+    {
+        if (!IsInitialized || WifiProfilesGrid?.ItemsSource is null)
+            return;
+
+        string query = WifiSearchBox?.Text.Trim() ?? string.Empty;
+        if (ClearWifiSearchBtn is not null)
+            ClearWifiSearchBtn.Visibility = string.IsNullOrEmpty(WifiSearchBox?.Text)
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
+        System.ComponentModel.ICollectionView view =
+            System.Windows.Data.CollectionViewSource.GetDefaultView(WifiProfilesGrid.ItemsSource);
+        if (view is null)
+            return;
+
+        if (string.IsNullOrEmpty(query))
+        {
+            view.Filter = null;
+            return;
+        }
+
+        view.Filter = item =>
+        {
+            if (item is null)
+                return false;
+
+            Type t = item.GetType();
+            string? ssid = (t.GetProperty("Ssid") ?? t.GetProperty("Name") ?? t.GetProperty("ProfileName"))
+                ?.GetValue(item)?.ToString();
+            string? pwd = (t.GetProperty("Password") ?? t.GetProperty("Key") ?? t.GetProperty("PlainPassword"))
+                ?.GetValue(item)?.ToString();
+
+            return (!string.IsNullOrEmpty(ssid) && ssid.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
+                   (!string.IsNullOrEmpty(pwd) && pwd.Contains(query, StringComparison.OrdinalIgnoreCase));
+        };
+    }
+
+    private void OnWifiSearchChanged(object sender, TextChangedEventArgs e) =>
+        ApplyWifiFilter();
+
+    private void OnClearWifiSearchClick(object sender, RoutedEventArgs e)
+    {
+        WifiSearchBox.Clear();
+        WifiSearchBox.Focus();
+    }
 
     private async void OnRefreshClick(object sender, RoutedEventArgs e) =>
         await LoadDataAsync();

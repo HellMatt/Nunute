@@ -174,6 +174,9 @@ public partial class MainWindow : Window
     {
         if (!IsInitialized || ApplicationsView is null || ShortcutsView is null || DebloatView is null || DiskSpaceView is null || AdvancedView is null)
             return;
+		
+		if (!_isBusy && _batchCompletedOk)
+            HideBatchProgressBars();
 
         bool showApps = NavAppsBtn.IsChecked == true;
         bool showDiskSpace = NavDiskSpaceBtn.IsChecked == true;
@@ -1049,7 +1052,10 @@ public partial class MainWindow : Window
         if (!EnsureAdminForDebloat())
             return;
 
-        string confirm = string.Format(Res("debloat_confirm_prompt"), tasks.Count);
+        string confirm = FormatRes(
+            "debloat_confirm_prompt",
+            IsFrench ? "Appliquer les {0} optimisation(s) sélectionnée(s) ?" : "Apply the {0} selected tweak(s)?",
+            tasks.Count);
         if (MessageBox.Show(this, confirm, Res("debloat_menu_btn"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
@@ -1063,10 +1069,11 @@ public partial class MainWindow : Window
         CancelBatchBtn.Visibility = Visibility.Visible;
         CancelBatchBtn.IsEnabled = true;
 
-        ActionProgress.Minimum = 0;
-        ActionProgress.Maximum = tasks.Count;
-        ActionProgress.Value = 0;
-        ActionProgress.Visibility = Visibility.Visible;
+        int totalDebloatSteps = tasks.Count + (createRestorePoint ? 1 : 0);
+        int completedDebloatSteps = 0;
+        string debloatBarTitle = IsFrench ? "Optimisation Debloat Windows" : "Windows Debloat Optimization";
+        BeginGeneralProgress(debloatBarTitle, totalDebloatSteps, showPerAppBar: false);
+
         LiveLogDrawer.Visibility = Visibility.Visible;
         LiveLogIndicator.Visibility = Visibility.Visible;
 
@@ -1081,14 +1088,15 @@ public partial class MainWindow : Window
                 string rpTitle = Res("debloat_creating_restore_point");
                 StatusText.Text = rpTitle;
                 AppendLiveLog($"=== {rpTitle} ===");
-                ActionProgress.IsIndeterminate = true;
+                UpdateGeneralProgress(completedDebloatSteps, totalDebloatSteps, 0.25, $"{debloatBarTitle} — {rpTitle}");
 
                 var rpSw = Stopwatch.StartNew();
                 string rpDescription = $"Nunute Debloat ({DateTime.Now:yyyy-MM-dd HH:mm})";
                 bool rpOk = await _debloat.CreateSystemRestorePointAsync(rpDescription, OnOutputLine, ct);
                 rpSw.Stop();
 
-                ActionProgress.IsIndeterminate = false;
+                completedDebloatSteps++;
+                UpdateGeneralProgress(completedDebloatSteps, totalDebloatSteps);
 
                 App.History.Add(new HistoryEntry
                 {
@@ -1125,6 +1133,7 @@ public partial class MainWindow : Window
                 string title = TryFindResource(task.TitleKey) as string ?? task.DefaultTitle;
                 StatusText.Text = string.Format(Res("debloat_running_status"), title);
                 AppendLiveLog($"=== {title} ===");
+                UpdateGeneralProgress(completedDebloatSteps, totalDebloatSteps, 0.25, $"{debloatBarTitle} — {title}");
 
                 var sw = Stopwatch.StartNew();
                 bool ok = await _debloat.ExecuteTaskAsync(task, OnOutputLine, ct);
@@ -1143,7 +1152,8 @@ public partial class MainWindow : Window
                     Duration = $"{sw.Elapsed.TotalSeconds:0.0}s"
                 });
 
-                ActionProgress.Value++;
+                completedDebloatSteps++;
+                UpdateGeneralProgress(completedDebloatSteps, totalDebloatSteps);
             }
         }
         catch (OperationCanceledException)
@@ -1158,8 +1168,6 @@ public partial class MainWindow : Window
 
             _isBusy = false;
             CancelBatchBtn.Visibility = Visibility.Collapsed;
-            ActionProgress.IsIndeterminate = false;
-            ActionProgress.Visibility = Visibility.Collapsed;
             LiveLogIndicator.Visibility = Visibility.Collapsed;
 
             if (_wingetAvailable)
@@ -1167,9 +1175,22 @@ public partial class MainWindow : Window
 
             await RefreshDebloatAppliedStatesAsync(updateRecommendedSelection: false);
             UpdateActionButtons();
-            StatusText.Text = wasCancelled
-                ? Res("status_cancelled")
-                : string.Format(Res("debloat_done_status"), succeeded, tasks.Count);
+
+            if (wasCancelled)
+            {
+                HideBatchProgressBars();
+                StatusText.Text = Res("status_cancelled");
+            }
+            else
+            {
+                string doneLine = FormatRes(
+                    "debloat_done_status",
+                    IsFrench ? "Debloat terminé : {0}/{1} tâche(s) réussie(s)." : "Debloat completed: {0}/{1} task(s) succeeded.",
+                    succeeded,
+                    tasks.Count);
+                StatusText.Text = doneLine;
+                CompleteGeneralProgressWithOk(doneLine, totalDebloatSteps);
+            }
         }
     }
 	
@@ -1609,10 +1630,14 @@ public partial class MainWindow : Window
         }
 
         if (IsToolsTabActive)
-        {
-            SelectionCountText.Text = Res("tools_footer_count");
-            return;
-        }
+		{
+			int count = ToolsCardsGrid?.Children.Count ?? 16;
+			SelectionCountText.Text = FormatRes(
+				"tools_footer_count",
+				IsFrench ? "{0} utilitaires disponibles dans Outils" : "{0} utilities available in Tools",
+				count);
+			return;
+		}
 
         List<AppEntry> checkedApps = _allApps.Where(a => a.IsChecked).ToList();
         long totalBytes = checkedApps.Where(a => a.SizeBytes is > 0).Sum(a => a.SizeBytes!.Value);
@@ -2160,17 +2185,35 @@ public partial class MainWindow : Window
         CancelBatchBtn.Visibility = Visibility.Visible;
         CancelBatchBtn.IsEnabled = true;
 
-        ActionProgress.Minimum = 0;
-        ActionProgress.Maximum = targets.Count;
-        ActionProgress.Value = 0;
-        ActionProgress.Visibility = Visibility.Visible;
+        string generalTitle = IsFrench ? "Progression générale" : "Overall progress";
+        BeginGeneralProgress(generalTitle, targets.Count, showPerAppBar: true);
+
         LiveLogDrawer.Visibility = Visibility.Visible;
         LiveLogIndicator.Visibility = Visibility.Visible;
 
         var summary = new BatchSummary();
+        int completedCount = 0;
+        double currentAppPct = 0.0;
 
-        void OnOutputLine(string line) =>
-            Dispatcher.InvokeAsync(() => AppendLiveLog(line));
+        void OnOutputLine(string line)
+        {
+            (double? parsedPct, string? phaseHint) = ParseWingetLineProgress(line, IsFrench);
+            Dispatcher.InvokeAsync(() =>
+            {
+                AppendLiveLog(line);
+
+                if (parsedPct.HasValue && parsedPct.Value > currentAppPct)
+                {
+                    currentAppPct = parsedPct.Value;
+                    CurrentAppProgress.Value = currentAppPct;
+                    CurrentAppPercentText.Text = $"{currentAppPct:0} %";
+                    UpdateGeneralProgress(completedCount, targets.Count, currentAppPct / 100.0);
+                }
+
+                if (!string.IsNullOrWhiteSpace(phaseHint))
+                    CurrentAppPhaseText.Text = phaseHint;
+            });
+        }
 
         try
         {
@@ -2191,8 +2234,18 @@ public partial class MainWindow : Window
                     ? "status_uninstalling"
                     : (isUpgrade ? "status_updating" : "status_installing");
 
-                StatusText.Text = string.Format(Res(statusKey), app.Name);
+                string stepStatus = string.Format(Res(statusKey), app.Name);
+                StatusText.Text = stepStatus;
                 app.Status = WingetStatus.Working;
+
+                // Réinitialiser la barre de l'application en cours
+                currentAppPct = 5.0;
+                CurrentAppProgressTitleText.Text = $"{app.Name} ({i + 1}/{targets.Count})";
+                CurrentAppPhaseText.Text = IsFrench ? "Initialisation..." : "Initializing...";
+                CurrentAppProgress.Foreground = new SolidColorBrush(Color.FromRgb(14, 165, 233));
+                CurrentAppProgress.Value = currentAppPct;
+                CurrentAppPercentText.Text = "5 %";
+                UpdateGeneralProgress(completedCount, targets.Count, 0.05, $"{generalTitle} — {app.Name}");
 
                 var sw = Stopwatch.StartNew();
                 string actionName = uninstall ? "Uninstall" : (isUpgrade ? "Upgrade" : "Install");
@@ -2217,15 +2270,22 @@ public partial class MainWindow : Window
                             summary.Installed.Add(app.Name);
 
                         app.IsChecked = false;
+                        CurrentAppProgress.Foreground = new SolidColorBrush(Color.FromRgb(22, 163, 74));
+                        CurrentAppProgress.Value = 100;
+                        CurrentAppPercentText.Text = "OK";
+                        CurrentAppPhaseText.Text = "OK";
                     }
                     else if (result.Skipped)
                     {
                         summary.Skipped.Add(app.Name);
                         app.IsChecked = false;
+                        CurrentAppProgress.Value = 100;
+                        CurrentAppPercentText.Text = "100 %";
                     }
                     else
                     {
                         summary.Failed.Add(app.Name);
+                        CurrentAppProgress.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
                     }
 
                     App.History.Add(new HistoryEntry
@@ -2245,7 +2305,8 @@ public partial class MainWindow : Window
                     App.Logs.Info($"[Annulé] {app.Name}");
                 }
 
-                ActionProgress.Value++;
+                completedCount++;
+                UpdateGeneralProgress(completedCount, targets.Count);
             }
         }
         finally
@@ -2256,7 +2317,6 @@ public partial class MainWindow : Window
 
             _isBusy = false;
             CancelBatchBtn.Visibility = Visibility.Collapsed;
-            ActionProgress.Visibility = Visibility.Collapsed;
             LiveLogIndicator.Visibility = Visibility.Collapsed;
 
             await ScanAppsAsync();
@@ -2265,16 +2325,22 @@ public partial class MainWindow : Window
 
             if (wasCancelled)
             {
+                HideBatchProgressBars();
                 StatusText.Text = Res("status_cancelled");
             }
             else
             {
                 int okCount = summary.Installed.Count + summary.Updated.Count + summary.Uninstalled.Count;
-                StatusText.Text = string.Format(
+                string summaryLine = string.Format(
                     Res("summary_status_line"),
                     okCount,
                     summary.Skipped.Count,
                     summary.Failed.Count);
+
+                StatusText.Text = summaryLine;
+                CompleteGeneralProgressWithOk(
+                    IsFrench ? $"Progression générale — {summaryLine}" : $"Overall progress — {summaryLine}",
+                    targets.Count);
             }
 
             if (showSummaryDialog)
@@ -2436,6 +2502,16 @@ public partial class MainWindow : Window
         await LoadShortcutIconsAsync();
         _ = LoadSizesAsync();
     }
+	
+	private void OnUpdateBadgeRightClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        var settings = new SettingsWindow(openChangelogTab: true)
+        {
+            Owner = this
+        };
+        settings.ShowDialog();
+    }
 
     private async Task CheckAppUpdateBadgeAsync()
     {
@@ -2496,6 +2572,156 @@ public partial class MainWindow : Window
         {
             // Vérification silencieuse en arrière-plan : ignorer en mode hors-ligne
         }
+    }
+	
+	private bool _batchCompletedOk;
+
+    private static readonly System.Text.RegularExpressions.Regex WingetPercentRegex =
+        new(@"\b(\d{1,3})\s*%", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly System.Text.RegularExpressions.Regex WingetBytesRegex =
+        new(@"(\d+(?:[.,]\d+)?)\s*(KB|Ko|MB|Mo|GB|Go)\s*/\s*(\d+(?:[.,]\d+)?)\s*(KB|Ko|MB|Mo|GB|Go)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static double ConvertToMegabytes(double value, string unit) =>
+        unit.ToUpperInvariant() switch
+        {
+            "KB" or "KO" => value / 1024.0,
+            "GB" or "GO" => value * 1024.0,
+            _ => value
+        };
+
+    private static (double? Percent, string? PhaseHint) ParseWingetLineProgress(string line, bool isFrench)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+            return (null, null);
+
+        // 1. Ratio téléchargé (ex: 18.4 MB / 46.0 MB -> 0 % à 80 %)
+        var mBytes = WingetBytesRegex.Match(line);
+        if (mBytes.Success &&
+            double.TryParse(mBytes.Groups[1].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double curVal) &&
+            double.TryParse(mBytes.Groups[3].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double totVal) &&
+            totVal > 0)
+        {
+            double curMb = ConvertToMegabytes(curVal, mBytes.Groups[2].Value);
+            double totMb = ConvertToMegabytes(totVal, mBytes.Groups[4].Value);
+            double dlRatio = Math.Clamp(curMb / totMb, 0.0, 1.0);
+            double mapped = Math.Round(dlRatio * 80.0, 0);
+            return (mapped, isFrench
+                ? $"Téléchargement ({mBytes.Groups[1].Value} {mBytes.Groups[2].Value} / {mBytes.Groups[3].Value} {mBytes.Groups[4].Value})"
+                : $"Downloading ({mBytes.Groups[1].Value} {mBytes.Groups[2].Value} / {mBytes.Groups[3].Value} {mBytes.Groups[4].Value})");
+        }
+
+        // 2. Pourcentage explicite WinGet (ex: 65% -> 0 % à 80 %)
+        var mPct = WingetPercentRegex.Match(line);
+        if (mPct.Success && int.TryParse(mPct.Groups[1].Value, out int rawPct) && rawPct is >= 0 and <= 100)
+        {
+            double mapped = Math.Round(rawPct * 0.80, 0);
+            return (mapped, isFrench ? $"Téléchargement ({rawPct} %)" : $"Downloading ({rawPct}%)");
+        }
+
+        // 3. Phases d'installation / désinstallation silencieuse (85 % -> 95 %)
+        if (line.Contains("Starting package install", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("Installation du package", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("Installation en cours", StringComparison.OrdinalIgnoreCase))
+        {
+            return (88, isFrench ? "Installation en cours..." : "Installing package...");
+        }
+
+        if (line.Contains("Starting package uninstall", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("Désinstallation", StringComparison.OrdinalIgnoreCase))
+        {
+            return (70, isFrench ? "Désinstallation en cours..." : "Uninstalling package...");
+        }
+
+        if (line.Contains("Successfully installed", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("Installé avec succès", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("Successfully uninstalled", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("Désinstallé avec succès", StringComparison.OrdinalIgnoreCase))
+        {
+            return (100, "OK");
+        }
+
+        return (null, null);
+    }
+
+    private void BeginGeneralProgress(string label, int totalSteps, bool showPerAppBar)
+    {
+        _batchCompletedOk = false;
+
+        GeneralProgressPanel.Visibility = Visibility.Visible;
+        GeneralProgressLabelText.Text = label;
+        GeneralProgressCounterText.Text = totalSteps > 0 ? $"0 / {totalSteps}" : string.Empty;
+
+        ActionProgress.IsIndeterminate = false;
+        ActionProgress.Minimum = 0;
+        ActionProgress.Maximum = 100;
+        ActionProgress.Value = 0;
+        ActionProgress.Foreground = new SolidColorBrush(Color.FromRgb(2, 132, 199));
+        GeneralProgressPercentText.Text = "0 %";
+
+        if (showPerAppBar)
+        {
+            CurrentAppProgressPanel.Visibility = Visibility.Visible;
+            CurrentAppProgress.IsIndeterminate = false;
+            CurrentAppProgress.Minimum = 0;
+            CurrentAppProgress.Maximum = 100;
+            CurrentAppProgress.Value = 0;
+            CurrentAppProgress.Foreground = new SolidColorBrush(Color.FromRgb(14, 165, 233));
+            CurrentAppPercentText.Text = "0 %";
+            CurrentAppPhaseText.Text = string.Empty;
+        }
+        else
+        {
+            CurrentAppProgressPanel.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void UpdateGeneralProgress(int completedSteps, int totalSteps, double currentStepFraction = 0.0, string? activeLabel = null)
+    {
+        if (!string.IsNullOrWhiteSpace(activeLabel))
+            GeneralProgressLabelText.Text = activeLabel;
+
+        GeneralProgressCounterText.Text = $"{Math.Min(completedSteps, totalSteps)} / {totalSteps}";
+
+        double pct = totalSteps > 0
+            ? Math.Clamp(((completedSteps + Math.Clamp(currentStepFraction, 0.0, 1.0)) / totalSteps) * 100.0, 0.0, 100.0)
+            : 0.0;
+
+        ActionProgress.Value = pct;
+        GeneralProgressPercentText.Text = $"{pct:0} %";
+    }
+
+    private void CompleteGeneralProgressWithOk(string finalLabel, int totalSteps)
+    {
+        _batchCompletedOk = true;
+
+        GeneralProgressPanel.Visibility = Visibility.Visible;
+        GeneralProgressLabelText.Text = finalLabel;
+        GeneralProgressCounterText.Text = totalSteps > 0 ? $"{totalSteps} / {totalSteps}" : string.Empty;
+
+        ActionProgress.IsIndeterminate = false;
+        ActionProgress.Value = 100;
+        ActionProgress.Foreground = new SolidColorBrush(Color.FromRgb(22, 163, 74)); // Vert OK
+        GeneralProgressPercentText.Text = "OK";
+
+        if (CurrentAppProgressPanel.Visibility == Visibility.Visible)
+        {
+            CurrentAppProgress.IsIndeterminate = false;
+            CurrentAppProgress.Value = 100;
+            CurrentAppProgress.Foreground = new SolidColorBrush(Color.FromRgb(22, 163, 74));
+            CurrentAppPercentText.Text = "OK";
+            CurrentAppPhaseText.Text = "OK";
+        }
+    }
+
+    private void HideBatchProgressBars()
+    {
+        _batchCompletedOk = false;
+        if (GeneralProgressPanel is not null)
+            GeneralProgressPanel.Visibility = Visibility.Collapsed;
+        if (CurrentAppProgressPanel is not null)
+            CurrentAppProgressPanel.Visibility = Visibility.Collapsed;
     }
 
     private void OnUpdateBadgeClick(object sender, RoutedEventArgs e) =>
@@ -3375,7 +3601,10 @@ public partial class MainWindow : Window
         if (selectedTasks.Any(t => t.RequiresAdmin) && !EnsureAdminForMaintenance())
             return;
 
-        string confirm = string.Format(Res("adv_confirm_prompt"), selectedTasks.Count);
+        string confirm = FormatRes(
+            "adv_confirm_prompt",
+            IsFrench ? "Exécuter les {0} action(s) sélectionnée(s) ?" : "Run the {0} selected action(s)?",
+            selectedTasks.Count);
         if (MessageBox.Show(this, confirm, Res("adv_menu_btn"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
@@ -3387,10 +3616,11 @@ public partial class MainWindow : Window
         CancelBatchBtn.Visibility = Visibility.Visible;
         CancelBatchBtn.IsEnabled = true;
 
-        ActionProgress.Minimum = 0;
-        ActionProgress.Maximum = selectedTasks.Count;
-        ActionProgress.Value = 0;
-        ActionProgress.Visibility = Visibility.Visible;
+        int totalAdvSteps = selectedTasks.Count;
+        int completedAdvSteps = 0;
+        string advBarTitle = IsFrench ? "Exécution Avancé & Maintenance" : "Advanced & Maintenance Execution";
+        BeginGeneralProgress(advBarTitle, totalAdvSteps, showPerAppBar: false);
+
         LiveLogDrawer.Visibility = Visibility.Visible;
         LiveLogIndicator.Visibility = Visibility.Visible;
 
@@ -3408,6 +3638,7 @@ public partial class MainWindow : Window
                 string title = TryFindResource(task.TitleKey) as string ?? task.DefaultTitle;
                 StatusText.Text = string.Format(Res("adv_running_status"), title);
                 AppendLiveLog($"=== {title} ===");
+                UpdateGeneralProgress(completedAdvSteps, totalAdvSteps, 0.25, $"{advBarTitle} — {title}");
 
                 var sw = Stopwatch.StartNew();
                 bool ok = false;
@@ -3447,7 +3678,8 @@ public partial class MainWindow : Window
                     Duration = $"{sw.Elapsed.TotalSeconds:0.0}s"
                 });
 
-                ActionProgress.Value++;
+                completedAdvSteps++;
+                UpdateGeneralProgress(completedAdvSteps, totalAdvSteps);
             }
         }
         catch (OperationCanceledException)
@@ -3462,16 +3694,28 @@ public partial class MainWindow : Window
 
             _isBusy = false;
             CancelBatchBtn.Visibility = Visibility.Collapsed;
-            ActionProgress.Visibility = Visibility.Collapsed;
             LiveLogIndicator.Visibility = Visibility.Collapsed;
 
             if (_wingetAvailable && selectedTasks.Any(t => !string.IsNullOrWhiteSpace(t.WingetId)))
                 await ScanAppsAsync();
 
             UpdateActionButtons();
-            StatusText.Text = wasCancelled
-                ? Res("status_cancelled")
-                : string.Format(Res("adv_done_status"), succeeded, selectedTasks.Count);
+
+            if (wasCancelled)
+            {
+                HideBatchProgressBars();
+                StatusText.Text = Res("status_cancelled");
+            }
+            else
+            {
+                string doneLine = FormatRes(
+                    "adv_done_status",
+                    IsFrench ? "Exécution terminée : {0}/{1} action(s) réussie(s)." : "Execution completed: {0}/{1} action(s) succeeded.",
+                    succeeded,
+                    selectedTasks.Count);
+                StatusText.Text = doneLine;
+                CompleteGeneralProgressWithOk(doneLine, totalAdvSteps);
+            }
         }
     }
 	

@@ -112,6 +112,12 @@
                                  Visibility="Collapsed" />
                 </StackPanel>
             </Border>
+			
+			<Button Style="{StaticResource SecondaryActionButtonStyle}"
+					Content="{DynamicResource settings_tab_changelog}"
+					Padding="12,6"
+					Margin="0,0,8,0"
+					Click="OnOpenChangelogClick" />
 
             <TextBlock Text="{DynamicResource about_cli_header}"
                        FontWeight="SemiBold"

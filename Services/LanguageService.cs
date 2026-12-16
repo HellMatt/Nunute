@@ -773,7 +773,7 @@ public class LanguageService
         ["set_open_install_dir_tooltip"] = "Cliquer pour ouvrir le dossier d'installation dans l'Explorateur",
 		["hw_relaunch_admin_btn"] = "Relancer en Administrateur",
         ["hw_fan_zero_stop"] = "0 RPM (Arrêt)",
-		["tools_footer_count"] = "16 utilitaires disponibles dans Outils",
+		["tools_footer_count"] = "{0} utilitaires disponibles dans Outils",
 
         ["tool_drivers_title"] = "Périphériques & Pilotes",
         ["tool_drivers_desc"] = "Isoler les périphériques en erreur, copier les ID matériels et sauvegarder tous les pilotes.",
@@ -825,6 +825,9 @@ public class LanguageService
         ["ip_dhcp_applying_status"] = "Activation du mode DHCP sur {0}...",
         ["ip_dhcp_done_status"] = "Mode DHCP activé sur {0}.",
         ["ip_ping_running"] = "Test de connectivité passerelle et Internet en cours...",
+		["settings_tab_changelog"] = "Changelog",
+        ["changelog_search_placeholder"] = "Rechercher une version ou une fonctionnalité (ex: v1.5, Treemap, Pilotes, IP)...",
+		["wifi_search_placeholder"] = "Rechercher un réseau Wi-Fi (SSID) ou un mot de passe...",
     };
 
     private static Dictionary<string, string> CreateEnglishEntries() => new()
@@ -1507,7 +1510,7 @@ public class LanguageService
         ["set_open_install_dir_tooltip"] = "Click to open the installation folder in Explorer",
 		["hw_relaunch_admin_btn"] = "Relaunch as Administrator",
         ["hw_fan_zero_stop"] = "0 RPM (Stopped)",
-		["tools_footer_count"] = "16 utilities available in Tools",
+		["tools_footer_count"] = "{0} utilities available in Tools",
 
         ["tool_drivers_title"] = "Devices & Drivers Audit",
         ["tool_drivers_desc"] = "Isolate malfunctioning devices, copy hardware IDs, and back up all Windows drivers.",
@@ -1559,5 +1562,8 @@ public class LanguageService
         ["ip_dhcp_applying_status"] = "Enabling DHCP mode on {0}...",
         ["ip_dhcp_done_status"] = "DHCP mode enabled on {0}.",
         ["ip_ping_running"] = "Testing gateway and Internet connectivity...",
+		["settings_tab_changelog"] = "Changelog",
+        ["changelog_search_placeholder"] = "Search a version or feature (e.g., v1.5, Treemap, Drivers, IP)...",
+		["wifi_search_placeholder"] = "Search a Wi-Fi network (SSID) or password...",
     };
 }

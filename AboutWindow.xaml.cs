@@ -193,4 +193,13 @@ public partial class AboutWindow : Window
         if (!_isDownloading)
             Close();
     }
+	
+	private void OnOpenChangelogClick(object sender, RoutedEventArgs e)
+    {
+        var settings = new SettingsWindow(openChangelogTab: true)
+        {
+            Owner = this
+        };
+        settings.ShowDialog();
+    }
 }

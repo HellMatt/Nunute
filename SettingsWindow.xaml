@@ -484,6 +484,147 @@
                     </DockPanel>
                 </GroupBox>
             </TabItem>
+			
+			<!-- ONGLET 3 : CHANGELOG (HISTORIQUE DES VERSIONS) -->
+            <TabItem Header="{DynamicResource settings_tab_changelog}" Padding="12,5">
+                <DockPanel Margin="6">
+                    <!-- Barre supérieure : Recherche + Tout déplier / Tout replier -->
+                    <Border DockPanel.Dock="Top"
+                            Background="{DynamicResource CardBgBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="8"
+                            Margin="0,0,0,8">
+                        <DockPanel>
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Content="{DynamicResource expand_all_btn}"
+                                        Padding="10,4"
+                                        Margin="8,0,6,0"
+                                        Click="OnExpandAllChangelogClick" />
+                                <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Content="{DynamicResource collapse_all_btn}"
+                                        Padding="10,4"
+                                        Click="OnCollapseAllChangelogClick" />
+                            </StackPanel>
+
+                            <TextBox x:Name="ChangelogSearchBox"
+                                     local:WatermarkHelper.Watermark="{DynamicResource changelog_search_placeholder}"
+                                     VerticalContentAlignment="Center"
+                                     Padding="7,4"
+                                     TextChanged="OnChangelogSearchChanged" />
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Liste des versions majeures dépliables -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="ChangelogVersionsList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource CardBgBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Margin="0,0,0,8"
+                                            Padding="10,8">
+                                        <StackPanel>
+                                            <!-- En-tête cliquable de la version majeure -->
+                                            <DockPanel Background="Transparent"
+                                                       Cursor="Hand"
+                                                       MouseLeftButtonUp="OnChangelogMajorHeaderClick">
+                                                <ToggleButton DockPanel.Dock="Right"
+                                                              IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                                              Content="{Binding ExpandGlyph}"
+                                                              Width="24"
+                                                              Height="24"
+                                                              Padding="0"
+                                                              FontSize="12"
+                                                              BorderThickness="0"
+                                                              Background="Transparent"
+                                                              Foreground="{DynamicResource PrimaryTextBrush}"
+                                                              VerticalAlignment="Center" />
+
+                                                <TextBlock DockPanel.Dock="Right"
+                                                           Text="{Binding SubVersionsLabel}"
+                                                           FontSize="11.5"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="10,0,8,0" />
+
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Border Background="{Binding BadgeBackground}"
+                                                            CornerRadius="4"
+                                                            Padding="8,2"
+                                                            Margin="0,0,10,0"
+                                                            VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding MajorVersion}"
+                                                                   Foreground="White"
+                                                                   FontWeight="Bold"
+                                                                   FontSize="12" />
+                                                    </Border>
+
+                                                    <TextBlock Text="{Binding Title}"
+                                                               FontWeight="Bold"
+                                                               FontSize="13.5"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DockPanel>
+
+                                            <!-- Contenu dépliable des sous-versions et nouveautés -->
+                                            <ItemsControl ItemsSource="{Binding Sections}" Margin="0,8,0,0">
+                                                <ItemsControl.Style>
+                                                    <Style TargetType="ItemsControl">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ItemsControl.Style>
+
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border BorderBrush="{DynamicResource CardBorderBrush}"
+                                                                BorderThickness="2,0,0,0"
+                                                                Margin="12,4,4,6"
+                                                                Padding="10,2,0,2">
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding SubVersionTitle}"
+                                                                           FontWeight="SemiBold"
+                                                                           FontSize="12.5"
+                                                                           Foreground="#38BDF8"
+                                                                           Margin="0,0,0,4" />
+
+                                                                <ItemsControl ItemsSource="{Binding Changes}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <DockPanel Margin="4,2,0,2">
+                                                                                <TextBlock DockPanel.Dock="Left"
+                                                                                           Text="•"
+                                                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                                                           Margin="0,0,7,0" />
+                                                                                <TextBlock Text="{Binding}"
+                                                                                           TextWrapping="Wrap"
+                                                                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                                                            </DockPanel>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

@@ -13,16 +13,19 @@ public partial class SettingsWindow : Window
     private readonly AppSizeService _sizes = new();
     private readonly ShortcutService _shortcutsService = new();
 
-    public SettingsWindow(bool openShortcutsTab = false)
+	public SettingsWindow(bool openShortcutsTab = false, bool openChangelogTab = false)
     {
         InitializeComponent();
 		RefreshLocalInstallState();
+		LoadChangelog();
         RefreshCategories();
         RefreshConfiguredGrid();
         RefreshShortcutsGrid();
         _ = LoadShortcutsGridIconsAsync();
 
-        if (openShortcutsTab)
+        if (openChangelogTab)
+            SettingsTabs.SelectedIndex = 2;
+        else if (openShortcutsTab)
             SettingsTabs.SelectedIndex = 1;
     }
 
@@ -796,5 +799,63 @@ public partial class SettingsWindow : Window
         {
             InstallNunuteOnPcBtn.IsEnabled = true;
         }
+    }
+	
+	private List<Nunute.Services.ChangelogMajorVersionItem> _changelogVersions = new();
+
+    private void LoadChangelog()
+    {
+        if (ChangelogVersionsList is null)
+            return;
+
+        bool isFr = App.Language.CurrentLanguage.Equals("fr", StringComparison.OrdinalIgnoreCase);
+        _changelogVersions = Nunute.Services.ChangelogProvider.GetChangelog(isFr);
+        ChangelogVersionsList.ItemsSource = _changelogVersions;
+    }
+
+    private void OnChangelogMajorHeaderClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: Nunute.Services.ChangelogMajorVersionItem item })
+            item.IsExpanded = !item.IsExpanded;
+    }
+
+    private void OnExpandAllChangelogClick(object sender, RoutedEventArgs e)
+    {
+        foreach (Nunute.Services.ChangelogMajorVersionItem item in _changelogVersions)
+            item.IsExpanded = true;
+    }
+
+    private void OnCollapseAllChangelogClick(object sender, RoutedEventArgs e)
+    {
+        foreach (Nunute.Services.ChangelogMajorVersionItem item in _changelogVersions)
+            item.IsExpanded = false;
+    }
+
+    private void OnChangelogSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ChangelogVersionsList is null)
+            return;
+
+        string query = ChangelogSearchBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            ChangelogVersionsList.ItemsSource = _changelogVersions;
+            return;
+        }
+
+        var filtered = _changelogVersions
+            .Where(v =>
+                v.MajorVersion.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                v.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                v.SubVersionsLabel.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                v.Sections.Any(s =>
+                    s.SubVersionTitle.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    s.Changes.Any(c => c.Contains(query, StringComparison.OrdinalIgnoreCase))))
+            .ToList();
+
+        foreach (Nunute.Services.ChangelogMajorVersionItem item in filtered)
+            item.IsExpanded = true;
+
+        ChangelogVersionsList.ItemsSource = filtered;
     }
 }

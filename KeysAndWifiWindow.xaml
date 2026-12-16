@@ -1,6 +1,7 @@
 <Window x:Class="Nunute.KeysAndWifiWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:local="clr-namespace:Nunute"
         Title="{DynamicResource keys_window_title}"
         Width="940"
         Height="640"
@@ -186,6 +187,28 @@
                                    FontWeight="Bold" />
                     </StackPanel>
                 </DockPanel>
+				
+				<Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+					<TextBox x:Name="WifiSearchBox"
+							 local:WatermarkHelper.Watermark="{DynamicResource wifi_search_placeholder}"
+							 VerticalContentAlignment="Center"
+							 Padding="7,5,28,5"
+							 TextChanged="OnWifiSearchChanged" />
+					<Button x:Name="ClearWifiSearchBtn"
+							Content="×"
+							FontSize="14"
+							FontWeight="Bold"
+							Width="22"
+							Height="22"
+							Padding="0,-2,0,0"
+							Margin="0,0,4,0"
+							HorizontalAlignment="Right"
+							VerticalAlignment="Center"
+							BorderThickness="0"
+							Background="Transparent"
+							Visibility="Collapsed"
+							Click="OnClearWifiSearchClick" />
+				</Grid>
 
                 <DataGrid x:Name="WifiProfilesGrid"
                           AutoGenerateColumns="False"

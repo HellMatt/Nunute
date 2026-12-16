@@ -824,7 +824,8 @@
                             BorderBrush="#0284C7"
                             Margin="0,0,6,0"
                             Visibility="Collapsed"
-                            Click="OnUpdateBadgeClick">
+                            Click="OnUpdateBadgeClick"
+							MouseRightButtonUp="OnUpdateBadgeRightClick">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Path Width="20" Height="20"
                                   Stretch="Uniform"
@@ -889,10 +890,84 @@
 
         <!-- Barre du bas partagée -->
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-            <ProgressBar x:Name="ActionProgress"
-                         Height="6"
-                         Margin="0,0,0,6"
-                         Visibility="Collapsed" />
+            <!-- 1. Barre de progression de l'application en cours d'installation -->
+            <StackPanel x:Name="CurrentAppProgressPanel"
+                        Margin="0,0,0,5"
+                        Visibility="Collapsed">
+                <DockPanel Margin="0,0,0,2">
+                    <TextBlock x:Name="CurrentAppPhaseText"
+                               DockPanel.Dock="Right"
+                               FontSize="11"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <TextBlock x:Name="CurrentAppProgressTitleText"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+
+                <Grid Height="16">
+                    <ProgressBar x:Name="CurrentAppProgress"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Value="0"
+                                 Foreground="#0EA5E9"
+                                 Background="{DynamicResource CardBgBrush}"
+                                 BorderBrush="{DynamicResource CardBorderBrush}"
+                                 BorderThickness="1" />
+                    <TextBlock x:Name="CurrentAppPercentText"
+                               Text="0 %"
+                               FontSize="10.5"
+                               FontWeight="Bold"
+                               Foreground="White"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center">
+                        <TextBlock.Effect>
+                            <DropShadowEffect ShadowDepth="0" BlurRadius="3" Color="#0F172A" Opacity="0.85" />
+                        </TextBlock.Effect>
+                    </TextBlock>
+                </Grid>
+            </StackPanel>
+
+            <!-- 2. Barre de progression générale (Applications, Avancé, Debloat) -->
+            <StackPanel x:Name="GeneralProgressPanel"
+                        Margin="0,0,0,6"
+                        Visibility="Collapsed">
+                <DockPanel Margin="0,0,0,2">
+                    <TextBlock x:Name="GeneralProgressCounterText"
+                               DockPanel.Dock="Right"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <TextBlock x:Name="GeneralProgressLabelText"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+
+                <Grid Height="18">
+                    <ProgressBar x:Name="ActionProgress"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Value="0"
+                                 Foreground="#0284C7"
+                                 Background="{DynamicResource CardBgBrush}"
+                                 BorderBrush="{DynamicResource CardBorderBrush}"
+                                 BorderThickness="1" />
+                    <TextBlock x:Name="GeneralProgressPercentText"
+                               Text="0 %"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="White"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center">
+                        <TextBlock.Effect>
+                            <DropShadowEffect ShadowDepth="0" BlurRadius="3" Color="#0F172A" Opacity="0.9" />
+                        </TextBlock.Effect>
+                    </TextBlock>
+                </Grid>
+            </StackPanel>
 
             <DockPanel>
                 <!-- Bouton d'annulation partagé (Applications & Debloat) -->
@@ -2478,7 +2553,7 @@
                     </Border>
 
                     <!-- Grille sur 2 colonnes -->
-                    <UniformGrid Columns="2">
+                    <UniformGrid x:Name="ToolsCardsGrid" Columns="2">
                         <!-- 1. Raccourcis -->
                         <Button Style="{StaticResource ToolCardButtonStyle}"
                                 Click="OnOpenToolShortcutsClick">
