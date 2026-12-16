@@ -116,6 +116,7 @@ public partial class MainWindow : Window
     private bool _isTwoColumnLayout;
     private int _scanSpinCount;
 
+    private bool IsAppsTabActive => ApplicationsView?.Visibility == Visibility.Visible;
     private bool IsShortcutsTabActive => ShortcutsView?.Visibility == Visibility.Visible;
     private bool IsDebloatTabActive => DebloatView?.Visibility == Visibility.Visible;
     private bool IsToolsTabActive => ToolsView?.Visibility == Visibility.Visible;
@@ -175,8 +176,6 @@ public partial class MainWindow : Window
             return;
 
         bool showApps = NavAppsBtn.IsChecked == true;
-        bool showShortcuts = false;
-        bool showDebloat = false;
         bool showDiskSpace = NavDiskSpaceBtn.IsChecked == true;
         bool showAdvanced = NavAdvancedBtn.IsChecked == true;
         bool showNetwork = NavNetworkBtn.IsChecked == true;
@@ -190,21 +189,7 @@ public partial class MainWindow : Window
         NetworkScanView.Visibility = showNetwork ? Visibility.Visible : Visibility.Collapsed;
         ToolsView.Visibility = showTools ? Visibility.Visible : Visibility.Collapsed;
 
-        UpdateActionButtons();
-
-        if (CreateRestorePointCheckBox is not null)
-            CreateRestorePointCheckBox.Visibility = showDebloat ? Visibility.Visible : Visibility.Collapsed;
-
-        if (showShortcuts)
-        {
-            _shortcutsService.RefreshDesktopStates();
-            RebuildShortcutsList();
-        }
-        else if (showDebloat)
-        {
-            RefreshDebloatLocalization();
-        }
-        else if (showAdvanced)
+        if (showAdvanced)
         {
             RefreshAdvancedLocalization();
         }
@@ -1534,26 +1519,41 @@ public partial class MainWindow : Window
         if (RefreshBtn is not null)
             RefreshBtn.IsEnabled = !_isBusy;
 
+        // Affichage exclusif des barres d'actions selon l'onglet actif
+        if (AppsBottomActions is not null)
+            AppsBottomActions.Visibility = IsAppsTabActive ? Visibility.Visible : Visibility.Collapsed;
+
+        if (ShortcutsBottomActions is not null)
+            ShortcutsBottomActions.Visibility = IsShortcutsTabActive ? Visibility.Visible : Visibility.Collapsed;
+
+        if (DebloatBottomActions is not null)
+            DebloatBottomActions.Visibility = IsDebloatTabActive ? Visibility.Visible : Visibility.Collapsed;
+
+        if (CreateRestorePointCheckBox is not null)
+            CreateRestorePointCheckBox.Visibility = IsDebloatTabActive ? Visibility.Visible : Visibility.Collapsed;
+
+        if (AdvancedBottomActions is not null)
+            AdvancedBottomActions.Visibility = IsAdvancedTabActive ? Visibility.Visible : Visibility.Collapsed;
+
         int totalExportableItems =
             _allApps.Count(a => a.IsChecked) +
             _allDebloatTasks.Count(t => t.IsChecked) +
             _allShortcuts.Count(s => s.IsChecked);
-			
-		ExportPs1Btn.Visibility = (IsDiskSpaceTabActive || IsAdvancedTabActive || IsNetworkTabActive || IsToolsTabActive)
-            ? Visibility.Collapsed
-            : Visibility.Visible;
 
-		if (ExportPs1Btn is not null)
-		{
-			ExportPs1Btn.Visibility = (IsDiskSpaceTabActive || IsAdvancedTabActive) ? Visibility.Collapsed : Visibility.Visible;
-			ExportPs1Btn.IsEnabled = !_isBusy && totalExportableItems > 0;
-		}
+        if (ExportPs1Btn is not null)
+        {
+            ExportPs1Btn.Visibility = (IsAppsTabActive || IsShortcutsTabActive || IsDebloatTabActive)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            ExportPs1Btn.IsEnabled = !_isBusy && totalExportableItems > 0;
+        }
 
         if (IsShortcutsTabActive)
         {
             int selectedShortcuts = _allShortcuts.Count(s => s.IsChecked);
-            SelectionCountText.Text = string.Format(
-                Res("shortcuts_selection_count"),
+            SelectionCountText.Text = FormatRes(
+                "shortcuts_selection_count",
+                IsFrench ? "{0} raccourci(s) sélectionné(s) sur {1}" : "{0} of {1} shortcut(s) selected",
                 selectedShortcuts,
                 _allShortcuts.Count);
 
@@ -1561,12 +1561,13 @@ public partial class MainWindow : Window
                 AddShortcutsBtn.IsEnabled = !_isBusy && selectedShortcuts > 0;
             return;
         }
-		
-		if (IsDebloatTabActive)
+
+        if (IsDebloatTabActive)
         {
             int selectedDebloat = _allDebloatTasks.Count(t => t.IsChecked);
-            SelectionCountText.Text = string.Format(
-                Res("debloat_selection_count"),
+            SelectionCountText.Text = FormatRes(
+                "debloat_selection_count",
+                IsFrench ? "{0} optimisation(s) sélectionnée(s) sur {1}" : "{0} of {1} tweak(s) selected",
                 selectedDebloat,
                 _allDebloatTasks.Count);
 
@@ -1578,36 +1579,36 @@ public partial class MainWindow : Window
                 RestoreDebloatBtn.IsEnabled = !_isBusy;
             return;
         }
-		
-		if (IsDiskSpaceTabActive)
+
+        if (IsDiskSpaceTabActive)
         {
             SelectionCountText.Text = _lastDiskScan is not null
                 ? $"{_lastDiskScan.TotalFiles:N0} fichiers — {_lastDiskScan.TotalFolders:N0} dossiers"
                 : string.Empty;
             return;
         }
-		
-		if (IsAdvancedTabActive)
-		{
-			int selectedAdv = _allAdvancedTasks.Count(t => t.IsChecked);
-			SelectionCountText.Text = string.Format(
-				Res("adv_selection_count"),
-				selectedAdv,
-				_allAdvancedTasks.Count);
 
-			if (ApplyAdvancedBtn is not null)
-				ApplyAdvancedBtn.IsEnabled = !_isBusy && selectedAdv > 0;
-			return;
-		}
-		
-		if (IsNetworkTabActive)
-		{
-			int activeCount = _discoveredDevices.Count;
-			SelectionCountText.Text = $"{activeCount} périphérique(s) détecté(s) — {_favoriteDevices.Count} favori(s)";
-			return;
-		}
-		
-		if (IsToolsTabActive)
+        if (IsAdvancedTabActive)
+        {
+            int selectedAdv = _allAdvancedTasks.Count(t => t.IsChecked);
+            SelectionCountText.Text = FormatRes(
+                "adv_selection_count",
+                IsFrench ? "{0} action(s) sélectionnée(s) sur {1}" : "{0} of {1} action(s) selected",
+                selectedAdv,
+                _allAdvancedTasks.Count);
+
+            if (ApplyAdvancedBtn is not null)
+                ApplyAdvancedBtn.IsEnabled = !_isBusy && selectedAdv > 0;
+            return;
+        }
+
+        if (IsNetworkTabActive)
+        {
+            SelectionCountText.Text = $"{_discoveredDevices.Count} périphérique(s) détecté(s) — {_favoriteDevices.Count} favori(s)";
+            return;
+        }
+
+        if (IsToolsTabActive)
         {
             SelectionCountText.Text = Res("tools_footer_count");
             return;
@@ -1617,10 +1618,15 @@ public partial class MainWindow : Window
         long totalBytes = checkedApps.Where(a => a.SizeBytes is > 0).Sum(a => a.SizeBytes!.Value);
         bool isFr = string.Equals(App.Language.CurrentLanguage, "fr", StringComparison.OrdinalIgnoreCase);
 
-        string baseCount = string.Format(Res("status_selection_count"), checkedApps.Count, _allApps.Count);
+        string baseCount = FormatRes(
+            "status_selection_count",
+            isFr ? "{0} application(s) sélectionnée(s) sur {1}" : "{0} of {1} app(s) selected",
+            checkedApps.Count,
+            _allApps.Count);
+
         if (checkedApps.Count > 0 && totalBytes > 0)
         {
-            string sizeSuffixFmt = TryFindResource("main_selection_size_suffix") as string ?? " — {0} required";
+            string sizeSuffixFmt = TryFindResource("main_selection_size_suffix") as string ?? " — {0} requis";
             SelectionCountText.Text = baseCount + string.Format(sizeSuffixFmt, AppSizeService.FormatSize(totalBytes, isFr));
         }
         else
@@ -1631,6 +1637,19 @@ public partial class MainWindow : Window
         DownloadBtn.IsEnabled = !_isBusy && _wingetAvailable && checkedApps.Count > 0;
         UninstallBtn.IsEnabled = !_isBusy && _wingetAvailable &&
             checkedApps.Any(a => a.Status is WingetStatus.UpToDate or WingetStatus.UpdateAvailable);
+    }
+	
+	private string FormatRes(string key, string fallbackFormat, params object[] args)
+    {
+        string pattern = TryFindResource(key) as string ?? fallbackFormat;
+        try
+        {
+            return string.Format(pattern, args);
+        }
+        catch (FormatException)
+        {
+            return string.Format(fallbackFormat, args);
+        }
     }
 
     private void OnToggleThemeClick(object sender, RoutedEventArgs e)
@@ -4162,6 +4181,8 @@ public partial class MainWindow : Window
         ToolsView.Visibility = Visibility.Collapsed;
         DebloatView.Visibility = Visibility.Collapsed;
         ShortcutsView.Visibility = Visibility.Visible;
+        _shortcutsService.RefreshDesktopStates();
+        RebuildShortcutsList();
         UpdateActionButtons();
     }
 
@@ -4170,6 +4191,7 @@ public partial class MainWindow : Window
         ToolsView.Visibility = Visibility.Collapsed;
         ShortcutsView.Visibility = Visibility.Collapsed;
         DebloatView.Visibility = Visibility.Visible;
+        RefreshDebloatLocalization();
         UpdateActionButtons();
     }
 
