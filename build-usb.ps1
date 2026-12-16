@@ -81,8 +81,11 @@ if (Test-Path $OutputDir) {
 dotnet clean -c Release --nologo -v quiet
 
 Write-Host "=== Compilation portable autonome v$targetVersion (win-x64 Single-File) ===" -ForegroundColor Cyan
+$escapedReleaseMessage = ($Message -replace '"', '\"' -replace ';', '%3B')
+
 dotnet publish $CsprojPath -c Release -r win-x64 --self-contained true `
     -p:Version=$targetVersion `
+    -p:ReleaseMessage="$escapedReleaseMessage" `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
     -p:EnableCompressionInSingleFile=true `

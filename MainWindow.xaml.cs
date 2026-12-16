@@ -4296,6 +4296,42 @@ public partial class MainWindow : Window
             ListOpenPortsBtn.IsEnabled = true;
         }
     }
+	
+	private readonly Dictionary<Type, Window> _openToolWindows = new();
+
+    private void OpenToolWindow<T>(Func<T> factory, Action? onClosed = null) where T : Window
+    {
+        Type winType = typeof(T);
+
+        if (_openToolWindows.TryGetValue(winType, out Window? existing))
+        {
+            if (existing.IsLoaded)
+            {
+                if (existing.WindowState == WindowState.Minimized)
+                    existing.WindowState = WindowState.Normal;
+
+                existing.Activate();
+                existing.Focus();
+                return;
+            }
+
+            _openToolWindows.Remove(winType);
+        }
+
+        T window = factory();
+        // Ne pas définir window.Owner = this : permet à MainWindow de repasser devant
+        window.ShowInTaskbar = true;
+        window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        window.Closed += (_, _) =>
+        {
+            _openToolWindows.Remove(winType);
+            onClosed?.Invoke();
+        };
+
+        _openToolWindows[winType] = window;
+        window.Show();
+    }
 
     private async void OnListOpenPortsClick(object sender, RoutedEventArgs e)
     {
@@ -4382,21 +4418,13 @@ public partial class MainWindow : Window
 	private void OnOpenDuplicateFinderClick(object sender, RoutedEventArgs e)
     {
         string? selectedRoot = (DiskDriveCombo.SelectedItem as DiskDriveOption)?.RootPath;
-        var win = new DuplicateFinderWindow(selectedRoot)
-        {
-            Owner = this
-        };
-        win.ShowDialog();
+        OpenToolWindow(() => new DuplicateFinderWindow(selectedRoot));
     }
 
     private void OnOpenEmptyFoldersClick(object sender, RoutedEventArgs e)
     {
         string? selectedRoot = (DiskDriveCombo.SelectedItem as DiskDriveOption)?.RootPath;
-        var win = new EmptyFoldersWindow(selectedRoot)
-        {
-            Owner = this
-        };
-        win.ShowDialog();
+        OpenToolWindow(() => new EmptyFoldersWindow(selectedRoot));
     }
 	
 	private void ShowToolsHub()
@@ -4439,93 +4467,43 @@ public partial class MainWindow : Window
         UpdateActionButtons();
     }
 
-    private void OnOpenToolRenamerClick(object sender, RoutedEventArgs e)
-    {
-        var win = new RenamerWindow
+    private void OnOpenToolRenamerClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new RenamerWindow());
+
+    private void OnOpenToolCleanerClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new CleanerWindow());
+
+    private void OnOpenStartupManagerClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new StartupManagerWindow());
+
+    private void OnOpenKeysAndWifiClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new KeysAndWifiWindow());
+
+    private void OnOpenWindowsRepairClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new WindowsRepairWindow());
+
+    private void OnOpenFullUninstallerClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new FullUninstallerWindow(), onClosed: () =>
         {
-            Owner = this
-        };
-        win.ShowDialog();
-    }
+            if (_wingetAvailable)
+                _ = ScanAppsAsync();
+        });
 
-    private void OnOpenToolCleanerClick(object sender, RoutedEventArgs e)
-    {
-        var win = new CleanerWindow
-        {
-            Owner = this
-        };
-        win.ShowDialog();
-    }
-	
-	private void OnOpenStartupManagerClick(object sender, RoutedEventArgs e)
-    {
-        var win = new StartupManagerWindow
-        {
-            Owner = this
-        };
-        win.ShowDialog();
-    }
+    private void OnOpenHardwareMonitorClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new HardwareMonitorWindow());
 
-    private void OnOpenKeysAndWifiClick(object sender, RoutedEventArgs e)
-    {
-        var win = new KeysAndWifiWindow
-        {
-            Owner = this
-        };
-        win.ShowDialog();
-    }
-	
-	private void OnOpenWindowsRepairClick(object sender, RoutedEventArgs e)
-    {
-        var win = new WindowsRepairWindow
-        {
-            Owner = this
-        };
-        win.ShowDialog();
-    }
+    private void OnOpenBatteryPowerClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new BatteryPowerWindow());
 
-    private void OnOpenFullUninstallerClick(object sender, RoutedEventArgs e)
-    {
-        var win = new FullUninstallerWindow
-        {
-            Owner = this
-        };
-        win.ShowDialog();
-    }
-	
-	private void OnOpenHardwareMonitorClick(object sender, RoutedEventArgs e)
-    {
-        var win = new HardwareMonitorWindow { Owner = this };
-        win.ShowDialog();
-    }
+    private void OnOpenReliabilityMonitorClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new ReliabilityWindow());
 
-    private void OnOpenBatteryPowerClick(object sender, RoutedEventArgs e)
-    {
-        var win = new BatteryPowerWindow { Owner = this };
-        win.ShowDialog();
-    }
+    private void OnOpenServicesAndTasksClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new ServicesAndTasksWindow());
 
-    private void OnOpenReliabilityMonitorClick(object sender, RoutedEventArgs e)
-    {
-        var win = new ReliabilityWindow { Owner = this };
-        win.ShowDialog();
-    }
+    private void OnOpenDriversAndDevicesClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new DriversAndDevicesWindow());
 
-    private void OnOpenServicesAndTasksClick(object sender, RoutedEventArgs e)
-    {
-        var win = new ServicesAndTasksWindow { Owner = this };
-        win.ShowDialog();
-    }
-	
-	private void OnOpenDriversAndDevicesClick(object sender, RoutedEventArgs e)
-    {
-        var win = new DriversAndDevicesWindow { Owner = this };
-        win.ShowDialog();
-    }
-
-    private void OnOpenIpProfileSwitcherClick(object sender, RoutedEventArgs e)
-    {
-        var win = new IpProfileSwitcherWindow { Owner = this };
-        win.ShowDialog();
-    }
+    private void OnOpenIpProfileSwitcherClick(object sender, RoutedEventArgs e) =>
+        OpenToolWindow(() => new IpProfileSwitcherWindow());
 }
