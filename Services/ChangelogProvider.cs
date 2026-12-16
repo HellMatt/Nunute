@@ -60,13 +60,19 @@ public static partial class ChangelogProvider
     {
         var items = (rawItems ?? string.Empty)
             .Split([';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(s => !s.StartsWith("chore:", StringComparison.OrdinalIgnoreCase) &&
+            .Select(s => System.Text.RegularExpressions.Regex.Replace(
+                s,
+                "^[0-9a-f]{40}\\s+",
+                string.Empty,
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim())
+            .Where(s => !string.IsNullOrWhiteSpace(s) &&
+                        !s.StartsWith("chore:", StringComparison.OrdinalIgnoreCase) &&
                         !s.StartsWith("chore(release):", StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         if (items.Count == 0)
-            items.Add($"Build {subVersion} ({DateTime.Now:yyyy-MM-dd})");
+            items.Add($"Version {subVersion} ({DateTime.Now:yyyy-MM-dd})");
 
         return
         [

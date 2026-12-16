@@ -124,7 +124,8 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
-        InitializeComponent();		
+        InitializeComponent();
+		InitializeOverlayHotkey();
         UpdateThemeButtonVisual();
         UpdateAdminStatusVisual();
         UpdateLanguageButtonVisual();
@@ -2476,7 +2477,7 @@ public partial class MainWindow : Window
 	
 	private void OnLogoClick(object sender, MouseButtonEventArgs e)
     {
-        OpenToolWindow(() => new QuickOverlayWindow());
+        ShowOrFocusQuickOverlay();
         e.Handled = true;
     }
 	

@@ -15,9 +15,13 @@
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
-        <Style x:Key="HeaderSquareIconBtnStyle" TargetType="Button">
-            <Setter Property="Width" Value="26" />
-            <Setter Property="Height" Value="26" />
+        <!-- Arrière-plan dynamique modulé par le niveau de transparence -->
+        <SolidColorBrush x:Key="OverlayBlockBgBrush" Color="#1E293B" />
+
+        <!-- Style des boutons réduits de l'en-tête (21 x 21) -->
+        <Style x:Key="HeaderCompactIconBtnStyle" TargetType="Button">
+            <Setter Property="Width" Value="21" />
+            <Setter Property="Height" Value="21" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
@@ -30,7 +34,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="5">
+                                CornerRadius="4">
                             <ContentPresenter HorizontalAlignment="Center"
                                               VerticalAlignment="Center" />
                         </Border>
@@ -45,9 +49,10 @@
             </Setter>
         </Style>
 
-        <Style x:Key="CloseRedIconBtnStyle" TargetType="Button">
-            <Setter Property="Width" Value="26" />
-            <Setter Property="Height" Value="26" />
+        <!-- Bouton Fermer compact sur fond rouge -->
+        <Style x:Key="CloseCompactRedBtnStyle" TargetType="Button">
+            <Setter Property="Width" Value="21" />
+            <Setter Property="Height" Value="21" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Background" Value="#DC2626" />
             <Setter Property="Foreground" Value="White" />
@@ -60,7 +65,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="5">
+                                CornerRadius="4">
                             <ContentPresenter HorizontalAlignment="Center"
                                               VerticalAlignment="Center" />
                         </Border>
@@ -78,45 +83,69 @@
             </Setter>
         </Style>
 
+        <!-- Bloc métrique en vue détaillée -->
         <Style x:Key="TelemetryBlockStyle" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+            <Setter Property="Background" Value="{DynamicResource OverlayBlockBgBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="7" />
             <Setter Property="Padding" Value="9,6" />
             <Setter Property="Margin" Value="0,0,0,6" />
         </Style>
+
+        <!-- Carré métrique en vue réduite -->
+        <Style x:Key="CompactSquareCardStyle" TargetType="Border">
+            <Setter Property="Width" Value="54" />
+            <Setter Property="Height" Value="54" />
+            <Setter Property="Background" Value="{DynamicResource OverlayBlockBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+        </Style>
+
+        <!-- Halo d'ombre garantissant la lisibilité à 100 % du texte par-dessus les courbes -->
+        <DropShadowEffect x:Key="OverlayTextHaloEffect"
+                          ShadowDepth="0"
+                          BlurRadius="4"
+                          Color="#000000"
+                          Opacity="0.95" />
     </Window.Resources>
 
-    <Grid Margin="14">
-        <Border CornerRadius="12"
-                Padding="13,11"
+    <Grid Margin="12">
+        <Border x:Name="MainCardBorder"
+                CornerRadius="11"
+                Padding="11,9"
                 Background="{DynamicResource CardBgBrush}"
                 BorderBrush="{DynamicResource CardBorderBrush}"
-                BorderThickness="1">
+                BorderThickness="1"
+                MouseEnter="OnOverlayMouseEnter"
+                MouseLeave="OnOverlayMouseLeave">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="20"
+                <DropShadowEffect x:Name="MainCardShadow"
+                                  BlurRadius="18"
                                   ShadowDepth="4"
                                   Opacity="0.45"
                                   Color="#000000" />
             </Border.Effect>
 
             <DockPanel>
-                <!-- Barre supérieure : Titre déplaçable à gauche + 3 boutons alignés en haut à droite -->
-                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,9">
+                <!-- Barre supérieure : Titre déplaçable + 4 petits boutons alignés en haut à droite -->
+                <DockPanel x:Name="HeaderBar" DockPanel.Dock="Top" Margin="0,0,0,8">
                     <StackPanel DockPanel.Dock="Right"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center"
                                 HorizontalAlignment="Right">
-                        <!-- 1. Bouton Opacité (cycle 5 niveaux au clic gauche + menu au clic droit) -->
+                        <!-- 1. Bouton Opacité -->
                         <Button x:Name="OpacityBtn"
-                                Style="{StaticResource HeaderSquareIconBtnStyle}"
-                                Margin="0,0,4,0"
-                                ToolTip="Opacité : 100 % (clic pour changer)"
+                                Style="{StaticResource HeaderCompactIconBtnStyle}"
+                                Margin="0,0,3,0"
+                                ToolTip="Opacité : 100 % (clic gauche pour cycler, clic droit pour choisir)"
                                 Click="OnCycleOpacityClick"
                                 MouseRightButtonUp="OnOpacityRightClick">
                             <Button.ContextMenu>
-                                <ContextMenu>
+                                <ContextMenu Closed="OnOpacityMenuClosed">
                                     <MenuItem Header="Opacité 100 %" Tag="1.0"  Click="OnSelectOpacityMenuItemClick" />
                                     <MenuItem Header="Opacité 85 %"  Tag="0.85" Click="OnSelectOpacityMenuItemClick" />
                                     <MenuItem Header="Opacité 70 %"  Tag="0.70" Click="OnSelectOpacityMenuItemClick" />
@@ -124,30 +153,43 @@
                                     <MenuItem Header="Opacité 40 %"  Tag="0.40" Click="OnSelectOpacityMenuItemClick" />
                                 </ContextMenu>
                             </Button.ContextMenu>
-                            <Path Width="13" Height="13"
+                            <Path Width="10" Height="10"
                                   Stretch="Uniform"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   Data="M12,2C12,2 5,9.31 5,14A7,7 0 0,0 12,21A7,7 0 0,0 19,14C19,9.31 12,2 12,2M12,19A5,5 0 0,1 7,14C7,11.65 9.67,7.88 12,5.08V19Z" />
                         </Button>
 
-                        <!-- 2. Bouton Épingler au premier plan -->
+                        <!-- 2. Bouton Réduire / Développer (2e position) -->
+                        <Button x:Name="CompactToggleBtn"
+                                Style="{StaticResource HeaderCompactIconBtnStyle}"
+                                Margin="0,0,3,0"
+                                ToolTip="Affichage réduit (carrés alignés)"
+                                Click="OnToggleCompactModeClick">
+                            <Path x:Name="CompactToggleIcon"
+                                  Width="10" Height="10"
+                                  Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M19,13H5V11H19V13Z" />
+                        </Button>
+
+                        <!-- 3. Bouton Épingler -->
                         <Button x:Name="PinBtn"
-                                Style="{StaticResource HeaderSquareIconBtnStyle}"
-                                Margin="0,0,4,0"
+                                Style="{StaticResource HeaderCompactIconBtnStyle}"
+                                Margin="0,0,3,0"
                                 ToolTip="Fenêtre épinglée au premier plan"
                                 Click="OnTogglePinClick">
-                            <Path Width="13" Height="13"
+                            <Path Width="10" Height="10"
                                   Stretch="Uniform"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   Data="M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12Z" />
                         </Button>
 
-                        <!-- 3. Bouton Fermer avec fond rouge -->
+                        <!-- 4. Bouton Fermer avec fond rouge -->
                         <Button x:Name="CloseBtn"
-                                Style="{StaticResource CloseRedIconBtnStyle}"
+                                Style="{StaticResource CloseCompactRedBtnStyle}"
                                 ToolTip="Fermer"
                                 Click="OnCloseClick">
-                            <Path Width="11" Height="11"
+                            <Path Width="9" Height="9"
                                   Stretch="Uniform"
                                   Fill="White"
                                   Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
@@ -159,125 +201,295 @@
                                 VerticalAlignment="Center"
                                 Background="Transparent"
                                 Cursor="SizeAll"
+                                Margin="0,0,10,0"
                                 MouseLeftButtonDown="OnHeaderMouseLeftButtonDown">
                         <Image Source="Assets/nunute-icon-256.png"
-                               Width="18" Height="18"
-                               Margin="0,0,7,0"
+                               Width="15" Height="15"
+                               Margin="0,0,6,0"
                                RenderOptions.BitmapScalingMode="HighQuality" />
                         <TextBlock Text="Nunute"
-                                   FontSize="14"
+                                   FontSize="12.5"
                                    FontWeight="Bold"
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </DockPanel>
 
-                <!-- Capteurs temps réel -->
-                <StackPanel>
-                    <!-- 1. CPU -->
-                    <Border Style="{StaticResource TelemetryBlockStyle}">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,4">
-                                <TextBlock x:Name="CpuValueText"
-                                           DockPanel.Dock="Right"
-                                           FontSize="11.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource PrimaryTextBrush}"
-                                           Text="0 %  •  N/D" />
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse Width="8" Height="8" Fill="#38BDF8" Margin="0,0,6,0" />
-                                    <TextBlock Text="CPU"
+                <!-- Conteneur des deux modes (Détaillé / Réduit en ligne) -->
+                <Grid>
+                    <!-- MODE 1 : AFFICHAGE DÉTAILLÉ -->
+                    <StackPanel x:Name="FullTelemetryPanel">
+                        <!-- 1. CPU -->
+                        <Border x:Name="FullCpuBlock" Style="{StaticResource TelemetryBlockStyle}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock x:Name="CpuValueText"
+                                               DockPanel.Dock="Right"
                                                FontSize="11.5"
-                                               FontWeight="Bold"
-                                               Foreground="{DynamicResource PrimaryTextBrush}" />
-                                </StackPanel>
-                            </DockPanel>
-                            <controls:SparklineControl x:Name="CpuGraph"
-                                                       Height="30"
-                                                       PrimaryColor="#38BDF8" />
-                        </StackPanel>
-                    </Border>
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               Text="0 %  •  N/D" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="8" Height="8" Fill="#38BDF8" Margin="0,0,6,0" />
+                                        <TextBlock Text="CPU"
+                                                   FontSize="11.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <controls:SparklineControl x:Name="CpuGraph"
+                                                           Height="28"
+                                                           PrimaryColor="#38BDF8" />
+                            </StackPanel>
+                        </Border>
 
-                    <!-- 2. RAM -->
-                    <Border Style="{StaticResource TelemetryBlockStyle}">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,4">
-                                <TextBlock x:Name="RamValueText"
-                                           DockPanel.Dock="Right"
-                                           FontSize="11.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource PrimaryTextBrush}"
-                                           Text="0 %  •  N/D" />
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse Width="8" Height="8" Fill="#A855F7" Margin="0,0,6,0" />
-                                    <TextBlock Text="RAM"
+                        <!-- 2. RAM -->
+                        <Border x:Name="FullRamBlock" Style="{StaticResource TelemetryBlockStyle}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock x:Name="RamValueText"
+                                               DockPanel.Dock="Right"
                                                FontSize="11.5"
-                                               FontWeight="Bold"
-                                               Foreground="{DynamicResource PrimaryTextBrush}" />
-                                </StackPanel>
-                            </DockPanel>
-                            <controls:SparklineControl x:Name="RamGraph"
-                                                       Height="30"
-                                                       PrimaryColor="#A855F7" />
-                        </StackPanel>
-                    </Border>
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               Text="0 %  •  N/D" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="8" Height="8" Fill="#A855F7" Margin="0,0,6,0" />
+                                        <TextBlock Text="RAM"
+                                                   FontSize="11.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <controls:SparklineControl x:Name="RamGraph"
+                                                           Height="28"
+                                                           PrimaryColor="#A855F7" />
+                            </StackPanel>
+                        </Border>
 
-                    <!-- 3. GPU -->
-                    <Border Style="{StaticResource TelemetryBlockStyle}">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,4">
-                                <TextBlock x:Name="GpuValueText"
-                                           DockPanel.Dock="Right"
-                                           FontSize="11.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource PrimaryTextBrush}"
-                                           Text="0 %  •  N/D" />
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse Width="8" Height="8" Fill="#F97316" Margin="0,0,6,0" />
-                                    <TextBlock Text="GPU"
+                        <!-- 3. GPU -->
+                        <Border x:Name="FullGpuBlock" Style="{StaticResource TelemetryBlockStyle}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock x:Name="GpuValueText"
+                                               DockPanel.Dock="Right"
                                                FontSize="11.5"
-                                               FontWeight="Bold"
-                                               Foreground="{DynamicResource PrimaryTextBrush}" />
-                                </StackPanel>
-                            </DockPanel>
-                            <controls:SparklineControl x:Name="GpuGraph"
-                                                       Height="30"
-                                                       PrimaryColor="#F97316" />
-                        </StackPanel>
-                    </Border>
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               Text="0 %  •  N/D" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="8" Height="8" Fill="#F97316" Margin="0,0,6,0" />
+                                        <TextBlock Text="GPU"
+                                                   FontSize="11.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <controls:SparklineControl x:Name="GpuGraph"
+                                                           Height="28"
+                                                           PrimaryColor="#F97316" />
+                            </StackPanel>
+                        </Border>
 
-                    <!-- 4. Trafic Ethernet / Wi-Fi -->
-                    <Border Style="{StaticResource TelemetryBlockStyle}">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,4">
-                                <TextBlock x:Name="NetValueText"
-                                           DockPanel.Dock="Right"
-                                           FontSize="11.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource PrimaryTextBrush}"
-                                           Text="↓ 0 Ko/s   ↑ 0 Ko/s" />
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse Width="8" Height="8" Fill="#06B6D4" Margin="0,0,3,0" />
-                                    <Ellipse Width="8" Height="8" Fill="#10B981" Margin="0,0,6,0" />
-                                    <TextBlock x:Name="NetLabelText"
-                                               Text="Ethernet"
+                        <!-- 4. FPS -->
+                        <Border x:Name="FullFpsBlock" Style="{StaticResource TelemetryBlockStyle}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock x:Name="FpsValueText"
+                                               DockPanel.Dock="Right"
                                                FontSize="11.5"
-                                               FontWeight="Bold"
-                                               Foreground="{DynamicResource PrimaryTextBrush}" />
-                                </StackPanel>
-                            </DockPanel>
-                            <controls:SparklineControl x:Name="NetGraph"
-                                                       Height="30"
-                                                       AutoScale="True"
-                                                       MinAutoScale="100"
-                                                       PrimaryColor="#06B6D4"
-                                                       SecondaryColor="#10B981" />
-                        </StackPanel>
-                    </Border>
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               Text="0 FPS" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="8" Height="8" Fill="#22C55E" Margin="0,0,6,0" />
+                                        <TextBlock Text="FPS"
+                                                   FontSize="11.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <controls:SparklineControl x:Name="FpsGraph"
+                                                           Height="28"
+                                                           AutoScale="True"
+                                                           MinAutoScale="60"
+                                                           PrimaryColor="#22C55E" />
+                            </StackPanel>
+                        </Border>
 
-                    <!-- 5. Tous les disques présents sur le PC (créés dynamiquement) -->
-                    <StackPanel x:Name="DisksContainerPanel" />
-                </StackPanel>
+                        <!-- 5. Trafic Ethernet / Wi-Fi -->
+                        <Border x:Name="FullNetBlock" Style="{StaticResource TelemetryBlockStyle}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock x:Name="NetValueText"
+                                               DockPanel.Dock="Right"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
+                                               Text="↓ 0 Ko/s   ↑ 0 Ko/s" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="8" Height="8" Fill="#06B6D4" Margin="0,0,3,0" />
+                                        <Ellipse Width="8" Height="8" Fill="#10B981" Margin="0,0,6,0" />
+                                        <TextBlock x:Name="NetLabelText"
+                                                   Text="Ethernet"
+                                                   FontSize="11.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <controls:SparklineControl x:Name="NetGraph"
+                                                           Height="28"
+                                                           AutoScale="True"
+                                                           MinAutoScale="100"
+                                                           PrimaryColor="#06B6D4"
+                                                           SecondaryColor="#10B981" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 6. Tous les disques présents sur le PC -->
+                        <StackPanel x:Name="DisksContainerPanel" />
+                    </StackPanel>
+
+                    <!-- MODE 2 : AFFICHAGE RÉDUIT (CARRÉS ALIGNÉS SUR UNE SEULE LIGNE) -->
+                    <StackPanel x:Name="CompactTelemetryPanel"
+                                Orientation="Horizontal"
+                                Background="Transparent"
+                                Cursor="SizeAll"
+                                Visibility="Collapsed"
+                                MouseLeftButtonDown="OnCompactAreaMouseLeftButtonDown">
+                        <!-- Carré CPU -->
+                        <Border x:Name="CompactCpuCard" Style="{StaticResource CompactSquareCardStyle}">
+                            <Grid>
+                                <controls:SparklineControl x:Name="CompactCpuGraph" PrimaryColor="#38BDF8" />
+                                <TextBlock Text="CPU"
+                                           FontSize="9.5"
+                                           FontWeight="Bold"
+                                           Foreground="#E0F2FE"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Top"
+                                           Margin="0,4,0,0"
+                                           Effect="{StaticResource OverlayTextHaloEffect}" />
+                                <TextBlock x:Name="CompactCpuPercentText"
+                                           Text="0%"
+                                           FontSize="13.5"
+                                           FontWeight="ExtraBold"
+                                           Foreground="White"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Margin="0,10,0,0"
+                                           Effect="{StaticResource OverlayTextHaloEffect}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Carré RAM -->
+                        <Border x:Name="CompactRamCard" Style="{StaticResource CompactSquareCardStyle}">
+                            <Grid>
+                                <controls:SparklineControl x:Name="CompactRamGraph" PrimaryColor="#A855F7" />
+                                <TextBlock Text="RAM"
+                                           FontSize="9.5"
+                                           FontWeight="Bold"
+                                           Foreground="#F3E8FF"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Top"
+                                           Margin="0,4,0,0"
+                                           Effect="{StaticResource OverlayTextHaloEffect}" />
+                                <TextBlock x:Name="CompactRamPercentText"
+                                           Text="0%"
+                                           FontSize="13.5"
+                                           FontWeight="ExtraBold"
+                                           Foreground="White"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Margin="0,10,0,0"
+                                           Effect="{StaticResource OverlayTextHaloEffect}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Carré GPU -->
+                        <Border x:Name="CompactGpuCard" Style="{StaticResource CompactSquareCardStyle}">
+                            <Grid>
+                                <controls:SparklineControl x:Name="CompactGpuGraph" PrimaryColor="#F97316" />
+                                <TextBlock Text="GPU"
+                                           FontSize="9.5"
+                                           FontWeight="Bold"
+                                           Foreground="#FFEDD5"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Top"
+                                           Margin="0,4,0,0"
+                                           Effect="{StaticResource OverlayTextHaloEffect}" />
+                                <TextBlock x:Name="CompactGpuPercentText"
+                                           Text="0%"
+                                           FontSize="13.5"
+                                           FontWeight="ExtraBold"
+                                           Foreground="White"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Margin="0,10,0,0"
+                                           Effect="{StaticResource OverlayTextHaloEffect}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Carré FPS -->
+                        <Border x:Name="CompactFpsCard" Style="{StaticResource CompactSquareCardStyle}">
+                            <Grid>
+                                <controls:SparklineControl x:Name="CompactFpsGraph"
+                                                           AutoScale="True"
+                                                           MinAutoScale="60"
+                                                           PrimaryColor="#22C55E" />
+                                <TextBlock Text="FPS"
+                                           FontSize="9.5"
+                                           FontWeight="Bold"
+                                           Foreground="#DCFCE7"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Top"
+                                           Margin="0,4,0,0"
+                                           Effect="{StaticResource OverlayTextHaloEffect}" />
+                                <TextBlock x:Name="CompactFpsValueText"
+                                           Text="0"
+                                           FontSize="13.5"
+                                           FontWeight="ExtraBold"
+                                           Foreground="White"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Margin="0,10,0,0"
+                                           Effect="{StaticResource OverlayTextHaloEffect}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Carré Réseau -->
+                        <Border x:Name="CompactNetCard" Style="{StaticResource CompactSquareCardStyle}">
+                            <Grid>
+                                <controls:SparklineControl x:Name="CompactNetGraph"
+                                                           AutoScale="True"
+                                                           MinAutoScale="100"
+                                                           PrimaryColor="#06B6D4"
+                                                           SecondaryColor="#10B981" />
+                                <TextBlock x:Name="CompactNetLabelText"
+                                           Text="NET"
+                                           FontSize="9.5"
+                                           FontWeight="Bold"
+                                           Foreground="#CFFAFE"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Top"
+                                           Margin="0,4,0,0"
+                                           Effect="{StaticResource OverlayTextHaloEffect}" />
+                                <TextBlock x:Name="CompactNetValueText"
+                                           Text="0K"
+                                           FontSize="12.5"
+                                           FontWeight="ExtraBold"
+                                           Foreground="White"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Margin="0,10,0,0"
+                                           Effect="{StaticResource OverlayTextHaloEffect}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Carrés des disques présents sur le PC (alignés sur la même ligne) -->
+                        <StackPanel x:Name="CompactDisksContainerPanel"
+                                    Orientation="Horizontal" />
+                    </StackPanel>
+                </Grid>
             </DockPanel>
         </Border>
     </Grid>

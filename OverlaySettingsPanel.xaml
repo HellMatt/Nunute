@@ -1,0 +1,207 @@
+<UserControl x:Class="Nunute.Controls.OverlaySettingsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4,4,8,12">
+        <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+
+            <!-- SECTION 1 : COMPOSANTS ET ORDRE D'AFFICHAGE -->
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="16"
+                    Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right"
+                                Content="Réinitialiser l'ordre"
+                                Padding="10,5"
+                                FontSize="12"
+                                Cursor="Hand"
+                                Background="{DynamicResource ControlBgBrush}"
+                                Foreground="{DynamicResource PrimaryTextBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                Click="OnResetOrderClick" />
+
+                        <StackPanel>
+                            <TextBlock Text="Composants et ordre d'affichage de l'overlay"
+                                       FontSize="15"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock Text="Cochez les métriques à afficher et utilisez les flèches pour définir leur ordre (de haut en bas en mode détaillé, de gauche à droite en mode réduit)."
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,12,0"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <ItemsControl x:Name="ComponentsListControl">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource ControlBgBrush}"
+                                        BorderBrush="{DynamicResource CardBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="7"
+                                        Padding="10,8"
+                                        Margin="0,0,0,6">
+                                    <DockPanel>
+                                        <!-- Boutons Monter / Descendre -->
+                                        <StackPanel DockPanel.Dock="Right"
+                                                    Orientation="Horizontal"
+                                                    VerticalAlignment="Center"
+                                                    Margin="10,0,0,0">
+                                            <Button Content="▲"
+                                                    Width="28"
+                                                    Height="26"
+                                                    Margin="0,0,4,0"
+                                                    FontSize="11"
+                                                    Cursor="Hand"
+                                                    ToolTip="Monter dans l'ordre d'affichage"
+                                                    IsEnabled="{Binding CanMoveUp}"
+                                                    Tag="{Binding Key}"
+                                                    Background="{DynamicResource CardBgBrush}"
+                                                    Foreground="{DynamicResource PrimaryTextBrush}"
+                                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                                    BorderThickness="1"
+                                                    Click="OnMoveUpClick" />
+                                            <Button Content="▼"
+                                                    Width="28"
+                                                    Height="26"
+                                                    FontSize="11"
+                                                    Cursor="Hand"
+                                                    ToolTip="Descendre dans l'ordre d'affichage"
+                                                    IsEnabled="{Binding CanMoveDown}"
+                                                    Tag="{Binding Key}"
+                                                    Background="{DynamicResource CardBgBrush}"
+                                                    Foreground="{DynamicResource PrimaryTextBrush}"
+                                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                                    BorderThickness="1"
+                                                    Click="OnMoveDownClick" />
+                                        </StackPanel>
+
+                                        <!-- Case à cocher + pastille couleur + libellé -->
+                                        <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                  VerticalContentAlignment="Center"
+                                                  Cursor="Hand"
+                                                  Tag="{Binding Key}"
+                                                  Checked="OnComponentToggled"
+                                                  Unchecked="OnComponentToggled">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                                                <TextBlock Text="{Binding PositionLabel}"
+                                                           Width="24"
+                                                           FontSize="12"
+                                                           FontWeight="Bold"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                <Ellipse Width="10"
+                                                         Height="10"
+                                                         Fill="{Binding AccentBrush}"
+                                                         Margin="0,0,9,0"
+                                                         VerticalAlignment="Center" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}"
+                                                               FontSize="13"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                                    <TextBlock Text="{Binding Description}"
+                                                               FontSize="11.5"
+                                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- SECTION 2 : RACCOURCI CLAVIER GLOBAL -->
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="16">
+                <StackPanel>
+                    <TextBlock Text="Raccourci clavier global"
+                               FontSize="15"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock Text="Affiche ou masque instantanément l'overlay flottant depuis n'importe quelle application ou jeu."
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Margin="0,3,0,12"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBox x:Name="HotkeyCaptureBox"
+                                 Width="240"
+                                 Height="34"
+                                 Padding="10,0"
+                                 Margin="0,0,8,6"
+                                 FontSize="13"
+                                 FontWeight="SemiBold"
+                                 IsReadOnly="True"
+                                 VerticalContentAlignment="Center"
+                                 Cursor="Hand"
+                                 ToolTip="Cliquez ici puis appuyez sur la combinaison souhaitée (ex: Ctrl + Alt + O)"
+                                 Background="{DynamicResource ControlBgBrush}"
+                                 Foreground="{DynamicResource PrimaryTextBrush}"
+                                 BorderBrush="{DynamicResource CardBorderBrush}"
+                                 BorderThickness="1"
+                                 GotFocus="OnHotkeyBoxGotFocus"
+                                 LostFocus="OnHotkeyBoxLostFocus"
+                                 PreviewKeyDown="OnHotkeyBoxPreviewKeyDown" />
+
+                        <Button x:Name="RecordHotkeyBtn"
+                                Content="Modifier"
+                                Height="34"
+                                Padding="12,0"
+                                Margin="0,0,6,6"
+                                FontSize="12.5"
+                                Cursor="Hand"
+                                Background="#0284C7"
+                                Foreground="White"
+                                BorderBrush="#0369A1"
+                                BorderThickness="1"
+                                Click="OnStartRecordHotkeyClick" />
+
+                        <Button Content="Désactiver"
+                                Height="34"
+                                Padding="12,0"
+                                Margin="0,0,6,6"
+                                FontSize="12.5"
+                                Cursor="Hand"
+                                Background="{DynamicResource ControlBgBrush}"
+                                Foreground="{DynamicResource PrimaryTextBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                Click="OnDisableHotkeyClick" />
+
+                        <Button Content="Par défaut (Ctrl + Alt + O)"
+                                Height="34"
+                                Padding="12,0"
+                                Margin="0,0,0,6"
+                                FontSize="12.5"
+                                Cursor="Hand"
+                                Background="{DynamicResource ControlBgBrush}"
+                                Foreground="{DynamicResource PrimaryTextBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                Click="OnResetHotkeyClick" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="HotkeyStatusText"
+                               FontSize="12"
+                               Margin="0,6,0,0"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

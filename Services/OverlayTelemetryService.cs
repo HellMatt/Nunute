@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.MemoryMappedFiles;
 using System.Linq;
 using System.Management;
 using System.Net.NetworkInformation;
@@ -32,6 +33,8 @@ public sealed class OverlayTelemetrySnapshot
     public double GpuPercent { get; init; }
     public double? GpuTempC { get; init; }
 
+    public double Fps { get; init; }
+
     public string NetAdapterLabel { get; init; } = "Réseau";
     public double NetDownloadKBps { get; init; }
     public double NetUploadKBps { get; init; }
@@ -39,7 +42,7 @@ public sealed class OverlayTelemetrySnapshot
     public List<DiskTelemetryItem> Disks { get; init; } = new();
 }
 
-public sealed class OverlayTelemetryService
+public sealed class OverlayTelemetryService : IDisposable
 {
     private ulong _prevIdle;
     private ulong _prevKernel;
@@ -64,6 +67,7 @@ public sealed class OverlayTelemetryService
         double? cpuTemp = hwSensors.CpuTemp ?? ReadAcpiCpuTemp();
         double? ramTemp = hwSensors.RamTemp ?? ReadWmiMemoryTemp();
         var (gpuPct, gpuTemp) = ReadGpuMetrics(hwSensors.GpuLoad, hwSensors.GpuTemp);
+        double fps = TryReadRtssFps() ?? hwSensors.Fps ?? 0;
         List<DiskTelemetryItem> disks = ReadAllDisksTelemetry(hwSensors.DiskTempsByIndex);
 
         return new OverlayTelemetrySnapshot
@@ -76,12 +80,100 @@ public sealed class OverlayTelemetryService
             RamTempC = ramTemp,
             GpuPercent = gpuPct,
             GpuTempC = gpuTemp,
+            Fps = fps,
             NetAdapterLabel = nicLabel,
             NetDownloadKBps = downKBps,
             NetUploadKBps = upKBps,
             Disks = disks
         };
     }
+
+    public void Dispose()
+    {
+        // Aucune ressource native persistante à libérer
+    }
+
+    #region Mesure FPS (RTSS Shared Memory sécurisée)
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    private static uint GetForegroundProcessId()
+    {
+        IntPtr hwnd = GetForegroundWindow();
+        if (hwnd == IntPtr.Zero)
+            return 0;
+        _ = GetWindowThreadProcessId(hwnd, out uint pid);
+        return pid;
+    }
+
+    private static double? TryReadRtssFps()
+    {
+        try
+        {
+            using var mmf = MemoryMappedFile.OpenExisting("RTSSSharedMemoryV2", MemoryMappedFileRights.Read);
+            using var accessor = mmf.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
+
+            uint signature = accessor.ReadUInt32(0);
+            if (signature != 0x53535452) // 'RTSS'
+                return null;
+
+            uint appEntrySize = accessor.ReadUInt32(8);
+            uint appArrOffset = accessor.ReadUInt32(12);
+            uint appArrSize = accessor.ReadUInt32(16);
+
+            uint fgPid = GetForegroundProcessId();
+            double maxFps = 0;
+
+            for (uint i = 0; i < appArrSize; i++)
+            {
+                long entryOffset = appArrOffset + (long)i * appEntrySize;
+                if (entryOffset + 40 > accessor.Capacity)
+                    break;
+
+                uint pid = accessor.ReadUInt32(entryOffset);
+                if (pid == 0)
+                    continue;
+
+                uint statFlags = accessor.ReadUInt32(entryOffset + 32);
+                uint frames = accessor.ReadUInt32(entryOffset + 36);
+                uint time0 = accessor.ReadUInt32(entryOffset + 24);
+                uint time1 = accessor.ReadUInt32(entryOffset + 28);
+
+                if (time1 > time0 && frames > 0)
+                {
+                    double fps = frames * 1000.0 / (time1 - time0);
+                    if (pid == fgPid)
+                        return Math.Round(fps, 0);
+                    if (fps > maxFps)
+                        maxFps = fps;
+                }
+                else if (statFlags != 0 && entryOffset + 288 <= accessor.Capacity)
+                {
+                    uint instantFrameTimeUs = accessor.ReadUInt32(entryOffset + 284);
+                    if (instantFrameTimeUs > 0)
+                    {
+                        double fps = 1_000_000.0 / instantFrameTimeUs;
+                        if (pid == fgPid)
+                            return Math.Round(fps, 0);
+                        if (fps > maxFps)
+                            maxFps = fps;
+                    }
+                }
+            }
+
+            return maxFps > 0 ? Math.Round(maxFps, 0) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    #endregion
 
     #region CPU & RAM
 
@@ -234,7 +326,6 @@ public sealed class OverlayTelemetryService
     {
         var result = new List<DiskTelemetryItem>();
 
-        // 1. Activité et lettres de lecteurs depuis Win32_PerfFormattedData_PerfDisk_PhysicalDisk
         var perfByIndex = new Dictionary<int, (double Percent, string Letters)>();
         try
         {
@@ -260,15 +351,10 @@ public sealed class OverlayTelemetryService
                 }
             }
         }
-        catch
-        {
-            // Ignorer si compteur indisponible
-        }
+        catch { }
 
-        // 2. Températures via MSFT_PhysicalDisk -> MSFT_StorageReliabilityCounter
         var wmiStorageTemps = ReadWmiPhysicalDiskTemperatures();
 
-        // 3. Liste des disques physiques via Win32_DiskDrive
         try
         {
             using var driveSearcher = new ManagementObjectSearcher(
@@ -313,7 +399,6 @@ public sealed class OverlayTelemetryService
         }
         catch
         {
-            // Repli depuis perfByIndex si Win32_DiskDrive échoue
             foreach (var kvp in perfByIndex.OrderBy(k => k.Key))
             {
                 double? temp = ReadPhysicalDriveTemperatureIoctl(kvp.Key);
@@ -365,10 +450,7 @@ public sealed class OverlayTelemetryService
                 }
             }
         }
-        catch
-        {
-            // Namespace Storage non disponible
-        }
+        catch { }
         return temps;
     }
 
@@ -408,7 +490,7 @@ public sealed class OverlayTelemetryService
 
         IntPtr handle = CreateFileW(
             $@"\\.\PhysicalDrive{diskIndex}",
-            0, // Aucun accès lecture/écriture requis pour interroger les métadonnées
+            0,
             FILE_SHARE_READ | FILE_SHARE_WRITE,
             IntPtr.Zero,
             OPEN_EXISTING,
@@ -429,7 +511,7 @@ public sealed class OverlayTelemetryService
             outBuf = Marshal.AllocHGlobal(outSize);
 
             Marshal.WriteInt32(inBuf, 0, (int)StorageDeviceTemperatureProperty);
-            Marshal.WriteInt32(inBuf, 4, 0); // PropertyStandardQuery
+            Marshal.WriteInt32(inBuf, 4, 0);
             Marshal.WriteInt32(inBuf, 8, 0);
 
             if (DeviceIoControl(handle, IOCTL_STORAGE_QUERY_PROPERTY, inBuf, inSize, outBuf, outSize, out uint bytesReturned, IntPtr.Zero)
@@ -441,10 +523,7 @@ public sealed class OverlayTelemetryService
                     return tempC;
             }
         }
-        catch
-        {
-            // Disque ne supportant pas StorageDeviceTemperatureProperty
-        }
+        catch { }
         finally
         {
             if (inBuf != IntPtr.Zero) Marshal.FreeHGlobal(inBuf);
@@ -457,7 +536,7 @@ public sealed class OverlayTelemetryService
 
     #endregion
 
-    #region GPU (D3DKMT natif Windows + NVSMI + WMI)
+    #region GPU (D3DKMT + NVSMI + WMI)
 
     private (double LoadPercent, double? TempC) ReadGpuMetrics(double? externalLoad, double? externalTemp)
     {
@@ -494,10 +573,7 @@ public sealed class OverlayTelemetryService
                     }
                 }
             }
-            catch
-            {
-                // Ignorer si nvidia-smi indisponible
-            }
+            catch { }
         }
 
         double finalLoad = Math.Clamp(load ?? ReadWmiGpuEngineLoad(), 0.0, 100.0);
@@ -548,7 +624,7 @@ public sealed class OverlayTelemetryService
         public ulong PCIEBandwidth;
         public uint FanRPM;
         public uint Power;
-        public uint Temperature; // Dixièmes de degré Celsius
+        public uint Temperature;
         public byte PowerStateOverride;
     }
 
@@ -595,7 +671,7 @@ public sealed class OverlayTelemetryService
                 var adapter = Marshal.PtrToStructure<D3DKMT_ADAPTERINFO>(IntPtr.Add(adaptersPtr, i * infoSize));
                 try
                 {
-                    Marshal.WriteInt32(perfPtr, 0, 0); // PhysicalAdapterIndex = 0
+                    Marshal.WriteInt32(perfPtr, 0, 0);
                     var query = new D3DKMT_QUERYADAPTERINFO
                     {
                         hAdapter = adapter.hAdapter,
@@ -712,14 +788,11 @@ public sealed class OverlayTelemetryService
                 }
             }
         }
-        catch
-        {
-            // Sonde SPD absente
-        }
+        catch { }
         return null;
     }
 
-    private static (double? CpuTemp, double? RamTemp, double? GpuLoad, double? GpuTemp, Dictionary<int, double> DiskTempsByIndex) ReadExternalHardwareMonitorSensors()
+    private static (double? CpuTemp, double? RamTemp, double? GpuLoad, double? GpuTemp, double? Fps, Dictionary<int, double> DiskTempsByIndex) ReadExternalHardwareMonitorSensors()
     {
         var diskTemps = new Dictionary<int, double>();
 
@@ -732,7 +805,7 @@ public sealed class OverlayTelemetryService
                 if (results.Count == 0)
                     continue;
 
-                double? cpuTemp = null, ramTemp = null, gpuLoad = null, gpuTemp = null;
+                double? cpuTemp = null, ramTemp = null, gpuLoad = null, gpuTemp = null, fps = null;
 
                 foreach (ManagementObject s in results)
                 {
@@ -766,7 +839,6 @@ public sealed class OverlayTelemetryService
                         else if (id.Contains("hdd/", StringComparison.OrdinalIgnoreCase) ||
                                  id.Contains("nvme/", StringComparison.OrdinalIgnoreCase))
                         {
-                            // Ex: /nvme/0/temperature/0 -> index 0
                             string[] segments = id.Split('/', StringSplitOptions.RemoveEmptyEntries);
                             if (segments.Length >= 2 && int.TryParse(segments[1], out int dIdx))
                                 diskTemps[dIdx] = val;
@@ -778,17 +850,19 @@ public sealed class OverlayTelemetryService
                     {
                         gpuLoad = val;
                     }
+                    else if (name.Contains("FPS", StringComparison.OrdinalIgnoreCase) ||
+                             name.Contains("Framerate", StringComparison.OrdinalIgnoreCase))
+                    {
+                        fps = val;
+                    }
                 }
 
-                return (cpuTemp, ramTemp, gpuLoad, gpuTemp, diskTemps);
+                return (cpuTemp, ramTemp, gpuLoad, gpuTemp, fps, diskTemps);
             }
-            catch
-            {
-                // Namespace WMI absent
-            }
+            catch { }
         }
 
-        return (null, null, null, null, diskTemps);
+        return (null, null, null, null, null, diskTemps);
     }
 
     private static string? ResolveNvidiaSmiPath()

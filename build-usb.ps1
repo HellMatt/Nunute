@@ -85,13 +85,24 @@ $escapedReleaseMessage = ($Message -replace '"', '\"' -replace ';', '%3B')
 
 dotnet publish $CsprojPath -c Release -r win-x64 --self-contained true `
     -p:Version=$targetVersion `
-    -p:ReleaseMessage="$escapedReleaseMessage" `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
     -p:EnableCompressionInSingleFile=true `
     -p:DebugType=none `
     -p:DebugSymbols=false `
     -o $OutputDir
+	
+if (-not [string]::IsNullOrWhiteSpace($Message)) {
+    $env:ReleaseMessage = $Message
+}
+
+try {
+    dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "$OutputDir"
+    if ($LASTEXITCODE -ne 0) { throw "Échec de la compilation." }
+}
+finally {
+    Remove-Item Env:ReleaseMessage -ErrorAction SilentlyContinue
+}
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Échec de la compilation." -ForegroundColor Red
