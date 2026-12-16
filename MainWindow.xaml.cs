@@ -124,7 +124,7 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
-        InitializeComponent();
+        InitializeComponent();		
         UpdateThemeButtonVisual();
         UpdateAdminStatusVisual();
         UpdateLanguageButtonVisual();
@@ -792,7 +792,7 @@ public partial class MainWindow : Window
         {
             _isBusy = false;
             ActionProgress.IsIndeterminate = false;
-            ActionProgress.Visibility = Visibility.Collapsed;
+            GeneralProgressPanel.Visibility = Visibility.Collapsed;
             LiveLogIndicator.Visibility = Visibility.Collapsed;
             InstallWingetBtn.IsEnabled = true;
             RetryWingetBtn.IsEnabled = true;
@@ -1016,7 +1016,7 @@ public partial class MainWindow : Window
             _isBusy = false;
             CancelBatchBtn.Visibility = Visibility.Collapsed;
             ActionProgress.IsIndeterminate = false;
-            ActionProgress.Visibility = Visibility.Collapsed;
+            GeneralProgressPanel.Visibility = Visibility.Collapsed;
             LiveLogIndicator.Visibility = Visibility.Collapsed;
 
             UpdateActionButtons();
@@ -1230,7 +1230,7 @@ public partial class MainWindow : Window
         {
             _isBusy = false;
             ActionProgress.IsIndeterminate = false;
-            ActionProgress.Visibility = Visibility.Collapsed;
+            GeneralProgressPanel.Visibility = Visibility.Collapsed;
             LiveLogIndicator.Visibility = Visibility.Collapsed;
             UpdateActionButtons();
         }
@@ -1952,7 +1952,7 @@ public partial class MainWindow : Window
     }
 
     private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
-    {
+    {		
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
         {
             if (IsShortcutsTabActive)
@@ -2474,6 +2474,12 @@ public partial class MainWindow : Window
         about.ShowDialog();
     }
 	
+	private void OnLogoClick(object sender, MouseButtonEventArgs e)
+    {
+        OpenToolWindow(() => new QuickOverlayWindow());
+        e.Handled = true;
+    }
+	
 	private void OnSystemInfoClick(object sender, RoutedEventArgs e)
     {
         var win = new SystemInfoWindow
@@ -2650,6 +2656,7 @@ public partial class MainWindow : Window
         _batchCompletedOk = false;
 
         GeneralProgressPanel.Visibility = Visibility.Visible;
+		ActionProgress.Visibility = Visibility.Visible;
         GeneralProgressLabelText.Text = label;
         GeneralProgressCounterText.Text = totalSteps > 0 ? $"0 / {totalSteps}" : string.Empty;
 
@@ -2697,6 +2704,7 @@ public partial class MainWindow : Window
         _batchCompletedOk = true;
 
         GeneralProgressPanel.Visibility = Visibility.Visible;
+		ActionProgress.Visibility = Visibility.Visible;
         GeneralProgressLabelText.Text = finalLabel;
         GeneralProgressCounterText.Text = totalSteps > 0 ? $"{totalSteps} / {totalSteps}" : string.Empty;
 
@@ -3236,7 +3244,7 @@ public partial class MainWindow : Window
             DiskDriveCombo.IsEnabled = true;
             CancelDiskScanBtn.Visibility = Visibility.Collapsed;
             ActionProgress.IsIndeterminate = false;
-            ActionProgress.Visibility = Visibility.Collapsed;
+            GeneralProgressPanel.Visibility = Visibility.Collapsed;
             StopRefreshIconSpin();
         }
     }
@@ -3929,7 +3937,7 @@ public partial class MainWindow : Window
             PauseNetScanBtn.IsEnabled = false;
             PauseNetScanBtn.Opacity = 1.0;
             NetworkRangeBox.IsEnabled = true;
-            ActionProgress.Visibility = Visibility.Collapsed;
+            GeneralProgressPanel.Visibility = Visibility.Collapsed;
 
             StatusText.Text = wasCancelled
                 ? Res("status_cancelled")
@@ -4381,7 +4389,7 @@ public partial class MainWindow : Window
             ListOpenPortsBtn.IsEnabled = true;
             TestSinglePortBtn.IsEnabled = true;
             ActionProgress.IsIndeterminate = false;
-            ActionProgress.Visibility = Visibility.Collapsed;
+            GeneralProgressPanel.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -4506,4 +4514,5 @@ public partial class MainWindow : Window
 
     private void OnOpenIpProfileSwitcherClick(object sender, RoutedEventArgs e) =>
         OpenToolWindow(() => new IpProfileSwitcherWindow());
+
 }

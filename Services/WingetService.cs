@@ -1,10 +1,13 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Win32.SafeHandles;
 using Nunute.Models;
 
 namespace Nunute.Services;
@@ -26,8 +29,8 @@ public class WingetService
         string? version = await GetWingetVersionAsync(ct);
         return !string.IsNullOrWhiteSpace(version);
     }
-	
-	private static string BuildInstallArguments(
+
+    private static string BuildInstallArguments(
         AppEntry app,
         bool interactive,
         bool includeFrenchLocale)
@@ -362,7 +365,7 @@ public class WingetService
         return RunStreamingCommandAsync(args, onOutput, ct);
     }
 
-    public Task<WingetCommandResult> UninstallAsync(
+    public async Task<WingetCommandResult> UninstallAsync(
         string wingetId,
         bool silent = true,
         Action<string>? onOutput = null,
@@ -371,7 +374,32 @@ public class WingetService
         string safeId = wingetId.Replace("\"", string.Empty).Trim();
         string silentArg = silent ? " --silent" : string.Empty;
         string args = $"uninstall --id \"{safeId}\" --exact{silentArg} --accept-source-agreements";
-        return RunStreamingCommandAsync(args, onOutput, ct);
+
+        WingetCommandResult result = await RunStreamingCommandAsync(args, onOutput, ct);
+
+        if (!result.Success &&
+            !ct.IsCancellationRequested &&
+            result.Output.Contains("cannot be uninstalled when running with administrator privileges", StringComparison.OrdinalIgnoreCase))
+        {
+            string infoMsg = $"[INFO] Paquet installé en mode utilisateur ({safeId}) — relance sans élévation...";
+            App.Logs.Info(infoMsg);
+            onOutput?.Invoke(infoMsg);
+
+            var (exitCode, output) = await RunUnelevatedProcessAsync("winget", args, line =>
+            {
+                string cleaned = CleanSpinnerLine(line);
+                if (string.IsNullOrWhiteSpace(cleaned))
+                    return;
+
+                App.Logs.Info(cleaned);
+                onOutput?.Invoke(cleaned);
+            }, ct);
+
+            bool skipped = exitCode == ExitCodeNoApplicableUpdate || exitCode == ExitCodeAlreadyInstalled;
+            return new WingetCommandResult(exitCode == 0, skipped, exitCode, output);
+        }
+
+        return result;
     }
 
     public async Task<bool> UpdateSourcesAsync(
@@ -598,4 +626,212 @@ public class WingetService
 
         return results;
     }
+
+    private static async Task<(int ExitCode, string Output)> RunUnelevatedProcessAsync(
+        string fileName,
+        string arguments,
+        Action<string>? onOutputLine,
+        CancellationToken ct)
+    {
+        int currentSessionId = Process.GetCurrentProcess().SessionId;
+        Process? explorer = Process.GetProcessesByName("explorer")
+            .FirstOrDefault(p => p.SessionId == currentSessionId);
+
+        if (explorer is null)
+            return (-1, "Processus explorer.exe introuvable pour exécuter la désinstallation en mode utilisateur.");
+
+        IntPtr hExplorerProc = IntPtr.Zero;
+        IntPtr hExplorerToken = IntPtr.Zero;
+        IntPtr hPrimaryToken = IntPtr.Zero;
+
+        var sa = new SECURITY_ATTRIBUTES
+        {
+            nLength = Marshal.SizeOf<SECURITY_ATTRIBUTES>(),
+            bInheritHandle = true
+        };
+
+        if (!CreatePipe(out var hReadOut, out var hWriteOut, ref sa, 0) ||
+            !CreatePipe(out var hReadErr, out var hWriteErr, ref sa, 0))
+        {
+            return (-1, "Impossible de créer les pipes de redirection.");
+        }
+
+        using (hReadOut)
+        using (hReadErr)
+        {
+            // Empêcher l'enfant d'hériter des extrémités de lecture (garantit la fin de flux à la fermeture)
+            SetHandleInformation(hReadOut, 1, 0);
+            SetHandleInformation(hReadErr, 1, 0);
+
+            try
+            {
+                hExplorerProc = OpenProcess(0x0400 /* PROCESS_QUERY_INFORMATION */, false, explorer.Id);
+                if (hExplorerProc == IntPtr.Zero)
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                if (!OpenProcessToken(hExplorerProc, 0x0002 /* TOKEN_DUPLICATE */ | 0x0008 /* TOKEN_QUERY */, out hExplorerToken))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                if (!DuplicateTokenEx(
+                        hExplorerToken,
+                        0x02000000 /* MAXIMUM_ALLOWED */,
+                        IntPtr.Zero,
+                        2 /* SecurityImpersonation */,
+                        1 /* TokenPrimary */,
+                        out hPrimaryToken))
+                {
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                }
+
+                var si = new STARTUPINFOW
+                {
+                    cb = Marshal.SizeOf<STARTUPINFOW>(),
+                    dwFlags = 0x00000100 /* STARTF_USESTDHANDLES */ | 0x00000001 /* STARTF_USESHOWWINDOW */,
+                    wShowWindow = 0 /* SW_HIDE */,
+                    hStdOutput = hWriteOut.DangerousGetHandle(),
+                    hStdError = hWriteErr.DangerousGetHandle()
+                };
+
+                var cmdLine = new StringBuilder($"\"{fileName}\" {arguments}");
+                bool created = CreateProcessWithTokenW(
+                    hPrimaryToken,
+                    0,
+                    null,
+                    cmdLine,
+                    0x08000000 /* CREATE_NO_WINDOW */,
+                    IntPtr.Zero,
+                    null,
+                    ref si,
+                    out PROCESS_INFORMATION pi);
+
+                // Fermer les handles d'écriture côté parent immédiatement
+                hWriteOut.Dispose();
+                hWriteErr.Dispose();
+
+                if (!created)
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                try
+                {
+                    var sb = new StringBuilder();
+                    object sync = new();
+
+                    async Task ReadStreamAsync(SafeFileHandle pipeHandle)
+                    {
+                        using var fs = new FileStream(pipeHandle, FileAccess.Read, 4096, isAsync: false);
+                        using var reader = new StreamReader(fs, Encoding.UTF8);
+                        while (await reader.ReadLineAsync(ct) is { } line)
+                        {
+                            lock (sync)
+                                sb.AppendLine(line);
+                            onOutputLine?.Invoke(line);
+                        }
+                    }
+
+                    Task outTask = Task.Run(() => ReadStreamAsync(hReadOut), ct);
+                    Task errTask = Task.Run(() => ReadStreamAsync(hReadErr), ct);
+
+                    await Task.Run(() =>
+                    {
+                        while (WaitForSingleObject(pi.hProcess, 250) == 0x00000102 /* WAIT_TIMEOUT */)
+                        {
+                            if (ct.IsCancellationRequested)
+                            {
+                                TerminateProcess(pi.hProcess, 1);
+                                break;
+                            }
+                        }
+                    }, ct);
+
+                    await Task.WhenAll(outTask, errTask);
+                    GetExitCodeProcess(pi.hProcess, out uint exitCode);
+                    return ((int)exitCode, sb.ToString());
+                }
+                finally
+                {
+                    CloseHandle(pi.hThread);
+                    CloseHandle(pi.hProcess);
+                }
+            }
+            finally
+            {
+                if (!hWriteOut.IsClosed) hWriteOut.Dispose();
+                if (!hWriteErr.IsClosed) hWriteErr.Dispose();
+                if (hPrimaryToken != IntPtr.Zero) CloseHandle(hPrimaryToken);
+                if (hExplorerToken != IntPtr.Zero) CloseHandle(hExplorerToken);
+                if (hExplorerProc != IntPtr.Zero) CloseHandle(hExplorerProc);
+            }
+        }
+    }
+
+    #region Win32 Interop (jeton non élevé)
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SECURITY_ATTRIBUTES
+    {
+        public int nLength;
+        public IntPtr lpSecurityDescriptor;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool bInheritHandle;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct STARTUPINFOW
+    {
+        public int cb;
+        public string? lpReserved;
+        public string? lpDesktop;
+        public string? lpTitle;
+        public int dwX, dwY, dwXSize, dwYSize;
+        public int dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+        public short wShowWindow, cbReserved2;
+        public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROCESS_INFORMATION
+    {
+        public IntPtr hProcess, hThread;
+        public int dwProcessId, dwThreadId;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle, int dwProcessId);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DuplicateTokenEx(IntPtr hExistingToken, uint dwDesiredAccess, IntPtr lpTokenAttributes, int ImpersonationLevel, int TokenType, out IntPtr phNewToken);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateProcessWithTokenW(IntPtr hToken, uint dwLogonFlags, string? lpApplicationName, StringBuilder lpCommandLine, uint dwCreationFlags, IntPtr lpEnvironment, string? lpCurrentDirectory, ref STARTUPINFOW lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreatePipe(out SafeFileHandle hReadPipe, out SafeFileHandle hWritePipe, ref SECURITY_ATTRIBUTES lpPipeAttributes, int nSize);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetHandleInformation(SafeFileHandle hObject, uint dwMask, uint dwFlags);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetExitCodeProcess(IntPtr hProcess, out uint lpExitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(IntPtr hProcess, uint uExitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    #endregion
 }
