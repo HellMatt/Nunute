@@ -1,0 +1,239 @@
+﻿<UserControl x:Class="Nunute.Controls.FileUnlockerPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Nunute"
+             AllowDrop="True"
+             DragOver="OnPathDragOver"
+             Drop="OnPathDrop">
+
+    <UserControl.Resources>
+        <Style x:Key="UnlockerListItemStyle" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,5" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd"
+                                Background="{DynamicResource ControlBgBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="12,9">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0284C7" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0284C7" />
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="Bd" Property="Padding" Value="11,8" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="4,6,4,4">
+        <!-- BANDEAU SÉLECTION & GLISSER-DÉPOSER -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,12"
+                Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Identifier et libérer un fichier ou dossier verrouillé"
+                           FontSize="14.5"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBlock Text="Collez un chemin, parcourez un élément ou glissez-déposez un fichier/dossier directement dans cette fenêtre."
+                           FontSize="12"
+                           Margin="0,2,0,10"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="BrowseFileBtn"
+                                Content="Fichier..."
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Height="32" Padding="11,0" Margin="6,0,0,0"
+                                Click="OnBrowseFileClick" />
+                        <Button x:Name="BrowseFolderBtn"
+                                Content="Dossier..."
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Height="32" Padding="11,0" Margin="6,0,0,0"
+                                Click="OnBrowseFolderClick" />
+                        <Button x:Name="ScanBtn"
+                                Content="Analyser"
+                                Style="{StaticResource PrimaryAccentButtonStyle}"
+                                Height="32" Padding="14,0" Margin="6,0,0,0"
+                                Click="OnScanClick" />
+                        <Button x:Name="OpenFolderBtn"
+                                Content="Ouvrir l'emplacement"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Height="32" Padding="11,0" Margin="6,0,0,0"
+                                Click="OnOpenContainingFolderClick" />
+                    </StackPanel>
+
+                    <TextBox x:Name="TargetPathBox"
+                             local:WatermarkHelper.Watermark="C:\chemin\vers\fichier_ou_dossier"
+                             Height="32"
+                             VerticalContentAlignment="Center"
+                             FontFamily="Consolas"
+                             FontSize="12.5"
+                             Padding="8,0"
+                             AllowDrop="True"
+                             PreviewDragOver="OnPathDragOver"
+                             PreviewDrop="OnPathDrop"
+                             KeyDown="OnTargetPathKeyDown" />
+                </DockPanel>
+
+                <TextBlock x:Name="ScanMetaText"
+                           FontSize="11.5"
+                           Margin="0,8,0,0"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+            </StackPanel>
+        </Border>
+
+        <!-- BARRE D'ÉTAT -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,6"
+                Margin="0,8,0,0">
+            <DockPanel>
+                <Button x:Name="DeleteFileBtn"
+                        DockPanel.Dock="Right"
+                        Content="Supprimer le fichier"
+                        Style="{StaticResource DangerButtonStyle}"
+                        Padding="12,3"
+                        FontSize="11.5"
+                        IsEnabled="False"
+                        Click="OnDeleteFileClick" />
+                <TextBlock x:Name="StatusText"
+                           Text="Prêt. Sélectionnez un fichier ou un dossier à inspecter."
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           Margin="0,0,12,0"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+            </DockPanel>
+        </Border>
+
+        <!-- LISTE DES PROCESSUS VERROUILLANTS -->
+        <Border Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="12">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="CloseGracefulBtn"
+                                Content="Fermer proprement"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Height="28" Padding="11,0" Margin="0,0,6,0" FontSize="12"
+                                IsEnabled="False"
+                                Click="OnCloseGracefullyClick" />
+                        <Button x:Name="StopServiceBtn"
+                                Content="Arrêter le service"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Height="28" Padding="11,0" Margin="0,0,6,0" FontSize="12"
+                                IsEnabled="False"
+                                Click="OnStopServiceClick" />
+                        <Button x:Name="KillProcessBtn"
+                                Content="Forcer l'arrêt"
+                                Style="{StaticResource DangerButtonStyle}"
+                                Height="28" Padding="11,0" FontSize="12"
+                                IsEnabled="False"
+                                Click="OnForceKillClick" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="ResultsHeaderText"
+                               Text="Processus bloquant l'élément (0)"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                </DockPanel>
+
+                <Grid>
+                    <ListBox x:Name="LocksListBox"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ItemContainerStyle="{StaticResource UnlockerListItemStyle}"
+                             SelectionChanged="OnLockSelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="72" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Pid, StringFormat=PID {0}}"
+                                                   FontFamily="Consolas"
+                                                   FontSize="12"
+                                                   FontWeight="Bold"
+                                                   Foreground="#38BDF8" />
+                                        <TextBlock Text="{Binding SessionId, StringFormat=Sess. {0}}"
+                                                   FontSize="10.5"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,12,0">
+                                        <TextBlock Text="{Binding DisplayTitle}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <TextBlock Text="{Binding Subtitle}"
+                                                   FontSize="11.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </StackPanel>
+
+                                    <Border Grid.Column="2"
+                                            Background="{Binding BadgeColorHex}"
+                                            CornerRadius="5"
+                                            Padding="8,3"
+                                            VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding BadgeText}"
+                                                   FontSize="10.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="White" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock x:Name="EmptyHintText"
+                               Text="Aucun verrou analysé pour le moment."
+                               FontStyle="Italic"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               MaxWidth="520"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                </Grid>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</UserControl>

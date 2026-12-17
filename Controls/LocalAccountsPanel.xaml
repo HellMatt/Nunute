@@ -1,0 +1,350 @@
+﻿<UserControl x:Class="Nunute.Controls.LocalAccountsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             IsVisibleChanged="OnPanelIsVisibleChanged">
+
+    <UserControl.Resources>
+        <Style x:Key="AccountListItemStyle" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,5" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd"
+                                Background="{DynamicResource ControlBgBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="11,8">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0284C7" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0284C7" />
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="Bd" Property="Padding" Value="10,7" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="4,6,4,4">
+        <!-- BANDEAU RÉSUMÉ & ACTIONS GLOBALES -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,11"
+                Margin="0,0,0,10">
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="RefreshBtn"
+                            Content="Actualiser"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Height="30" Padding="12,0" Margin="0,0,6,0"
+                            Click="OnRefreshClick" />
+                    <Button x:Name="ScanSizesBtn"
+                            Content="Calculer les tailles"
+                            Style="{StaticResource PrimaryAccentButtonStyle}"
+                            Height="30" Padding="12,0" Margin="0,0,6,0"
+                            Click="OnScanSizesClick" />
+                    <Button x:Name="CancelSizesBtn"
+                            Content="Arrêter"
+                            Style="{StaticResource DangerButtonStyle}"
+                            Height="30" Padding="11,0" Margin="0,0,6,0"
+                            Visibility="Collapsed"
+                            Click="OnCancelSizesClick" />
+                    <Button x:Name="ExportBtn"
+                            Content="Exporter..."
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Height="30" Padding="12,0"
+                            IsEnabled="False"
+                            Click="OnExportClick" />
+                </WrapPanel>
+
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Comptes locaux &amp; Profils Windows"
+                               FontSize="14.5"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock x:Name="SummaryText"
+                               Text="Prêt. Les comptes et profils sont lus à l'affichage."
+                               FontSize="12"
+                               Margin="0,3,0,0"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- BARRE INFÉRIEURE : OUTILS WINDOWS & STATUT -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,6"
+                Margin="0,8,0,0">
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Autres utilisateurs"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Padding="9,3" Margin="0,0,5,0" FontSize="11.5"
+                            Click="OnOpenOtherUsersSettingsClick" />
+                    <Button Content="Profils système"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Padding="9,3" Margin="0,0,5,0" FontSize="11.5"
+                            Click="OnOpenProfilesSettingsClick" />
+                    <Button Content="Gestion comptes (MMC)"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Padding="9,3" FontSize="11.5"
+                            Click="OnOpenUsersConsoleClick" />
+                </WrapPanel>
+
+                <TextBlock x:Name="StatusText"
+                           Text="Prêt."
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           Margin="0,0,10,0"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+            </DockPanel>
+        </Border>
+
+        <!-- CORPS PRINCIPAL : COMPTES LOCAUX (HAUT) + PROFILS (BAS) -->
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="1*" MinHeight="185" />
+                <RowDefinition Height="8" />
+                <RowDefinition Height="1.25*" MinHeight="200" />
+            </Grid.RowDefinitions>
+
+            <!-- SECTION 1 : COMPTES LOCAUX -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="12">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="EnableAccountBtn"
+                                    Content="Activer"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Height="28" Padding="11,0" Margin="0,0,6,0" FontSize="12"
+                                    IsEnabled="False"
+                                    Click="OnEnableAccountClick" />
+                            <Button x:Name="DisableAccountBtn"
+                                    Content="Désactiver"
+                                    Style="{StaticResource DangerButtonStyle}"
+                                    Height="28" Padding="11,0" FontSize="12"
+                                    IsEnabled="False"
+                                    Click="OnDisableAccountClick" />
+                        </WrapPanel>
+
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="AccountsHeaderText"
+                                       Text="Comptes locaux (0)"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock x:Name="ExternalAdminsText"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Visibility="Collapsed"
+                                       Foreground="#38BDF8" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <ListBox x:Name="AccountsListBox"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ItemContainerStyle="{StaticResource AccountListItemStyle}"
+                             SelectionChanged="OnAccountSelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.8*" />
+                                        <ColumnDefinition Width="1.4*" />
+                                        <ColumnDefinition Width="1.2*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <TextBlock Text="{Binding BadgesText}"
+                                                   FontSize="11"
+                                                   Foreground="#38BDF8"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding PasswordPolicyText}"
+                                                   FontSize="11.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <TextBlock Text="{Binding LastLogonText}"
+                                                   FontSize="11"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </StackPanel>
+
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding Sid}"
+                                               FontFamily="Consolas"
+                                               FontSize="11"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,10,0"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding Description}"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+
+                                    <Border Grid.Column="3"
+                                            Background="{Binding StatusColorHex}"
+                                            CornerRadius="5"
+                                            Padding="9,3"
+                                            MinWidth="76"
+                                            VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding StatusLabel}"
+                                                   FontSize="10.5"
+                                                   FontWeight="Bold"
+                                                   HorizontalAlignment="Center"
+                                                   Foreground="White" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Row="1"
+                          Height="8"
+                          HorizontalAlignment="Stretch"
+                          Background="Transparent"
+                          Cursor="SizeNS" />
+
+            <!-- SECTION 2 : PROFILS WINDOWS & DOSSIERS C:\USERS -->
+            <Border Grid.Row="2"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="12">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <CheckBox x:Name="HideSystemProfilesCheck"
+                                      Content="Masquer profils système"
+                                      IsChecked="True"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,12,0"
+                                      FontSize="12"
+                                      Foreground="{DynamicResource PrimaryTextBrush}"
+                                      Checked="OnHideSystemProfilesToggled"
+                                      Unchecked="OnHideSystemProfilesToggled" />
+                            <Button x:Name="OpenProfileFolderBtn"
+                                    Content="Ouvrir le dossier"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Height="28" Padding="11,0" FontSize="12"
+                                    IsEnabled="False"
+                                    Click="OnOpenProfileFolderClick" />
+                        </WrapPanel>
+
+                        <TextBlock x:Name="ProfilesHeaderText"
+                                   Text="Profils enregistrés &amp; dossiers utilisateurs (0)"
+                                   FontSize="14"
+                                   FontWeight="Bold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                    </DockPanel>
+
+                    <ListBox x:Name="ProfilesListBox"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ItemContainerStyle="{StaticResource AccountListItemStyle}"
+                             SelectionChanged="OnProfileSelectionChanged"
+                             MouseDoubleClick="OnProfileDoubleClick">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.6*" />
+                                        <ColumnDefinition Width="1.9*" />
+                                        <ColumnDefinition Width="105" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <TextBlock Text="{Binding LastLoadedText}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding FolderPath}"
+                                                   FontFamily="Consolas"
+                                                   FontSize="11.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Sid}"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <TextBlock Text="{Binding DiagnosticNote}"
+                                                   FontSize="11"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="#F59E0B" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding SizeFormatted}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   HorizontalAlignment="Right"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <TextBlock Text="{Binding SizeDetails}"
+                                                   FontSize="10.5"
+                                                   HorizontalAlignment="Right"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </StackPanel>
+
+                                    <Border Grid.Column="3"
+                                            Background="{Binding BadgeColorHex}"
+                                            CornerRadius="5"
+                                            Padding="8,3"
+                                            MinWidth="96"
+                                            VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding OriginBadgeText}"
+                                                   FontSize="10.5"
+                                                   FontWeight="Bold"
+                                                   HorizontalAlignment="Center"
+                                                   Foreground="White" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

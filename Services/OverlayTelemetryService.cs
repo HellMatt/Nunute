@@ -9,6 +9,7 @@ using System.Management;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace Nunute.Services;
 
@@ -55,6 +56,7 @@ public sealed class OverlayTelemetryService : IDisposable
     private DateTime _prevNetTimestamp = DateTime.MinValue;
 
     private readonly string? _nvidiaSmiPath = ResolveNvidiaSmiPath();
+    private readonly DxgiFpsTracker _fpsTracker = new();
 
     public OverlayTelemetrySnapshot Collect()
     {
@@ -67,7 +69,7 @@ public sealed class OverlayTelemetryService : IDisposable
         double? cpuTemp = hwSensors.CpuTemp ?? ReadAcpiCpuTemp();
         double? ramTemp = hwSensors.RamTemp ?? ReadWmiMemoryTemp();
         var (gpuPct, gpuTemp) = ReadGpuMetrics(hwSensors.GpuLoad, hwSensors.GpuTemp);
-        double fps = TryReadRtssFps() ?? hwSensors.Fps ?? 0;
+        double fps = _fpsTracker.SampleFps(hwSensors.Fps);
         List<DiskTelemetryItem> disks = ReadAllDisksTelemetry(hwSensors.DiskTempsByIndex);
 
         return new OverlayTelemetrySnapshot
@@ -90,87 +92,420 @@ public sealed class OverlayTelemetryService : IDisposable
 
     public void Dispose()
     {
-        // Aucune ressource native persistante à libérer
+        _fpsTracker.Dispose();
     }
 
-    #region Mesure FPS (RTSS Shared Memory sécurisée)
+    #region Mesure FPS (RTSS Shared Memory + ETW DXGI/D3D9 natif sécurisé)
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
-
-    private static uint GetForegroundProcessId()
+    private sealed class DxgiFpsTracker : IDisposable
     {
-        IntPtr hwnd = GetForegroundWindow();
-        if (hwnd == IntPtr.Zero)
-            return 0;
-        _ = GetWindowThreadProcessId(hwnd, out uint pid);
-        return pid;
-    }
+        private const string SessionName = "NunuteOverlayFpsTrace";
+        private static readonly Guid DxgiProviderGuid = new("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9");
+        private static readonly Guid D3d9ProviderGuid = new("783ACA0A-790E-4D7F-8451-AA850511C6B9");
 
-    private static double? TryReadRtssFps()
-    {
-        try
+        // Offsets x64 de EVENT_TRACE_LOGFILEW (incluant EVENT_TRACE 88 octets + TRACE_LOGFILE_HEADER 280 octets)
+        private const int LogfileBufferSize = 512;
+        private const int OffsetLoggerName = 8;
+        private const int OffsetProcessTraceMode = 28;
+        private const int OffsetEventRecordCallback = 0x1A8; // 424
+
+        private readonly uint _selfPid = (uint)Environment.ProcessId;
+        private readonly object _countsLock = new();
+        private readonly Dictionary<uint, int> _pidFrameCounts = new();
+        private readonly EventRecordCallback _recordCallback;
+        private readonly IntPtr _recordCallbackPtr;
+        private readonly Thread? _traceThread;
+
+        private ulong _sessionHandle;
+        private ulong _traceHandle = ulong.MaxValue;
+        private IntPtr _propertiesPtr = IntPtr.Zero;
+        private IntPtr _loggerNamePtr = IntPtr.Zero;
+        private IntPtr _logfilePtr = IntPtr.Zero;
+        private DateTime _lastSampleTime = DateTime.UtcNow;
+        private volatile bool _disposed;
+
+        public DxgiFpsTracker()
         {
-            using var mmf = MemoryMappedFile.OpenExisting("RTSSSharedMemoryV2", MemoryMappedFileRights.Read);
-            using var accessor = mmf.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
+            _recordCallback = OnEventRecord;
+            _recordCallbackPtr = Marshal.GetFunctionPointerForDelegate(_recordCallback);
 
-            uint signature = accessor.ReadUInt32(0);
-            if (signature != 0x53535452) // 'RTSS'
-                return null;
+            if (TryStartEtwSession())
+            {
+                _traceThread = new Thread(RunTraceLoop)
+                {
+                    IsBackground = true,
+                    Name = "Nunute-FPS-ETW"
+                };
+                _traceThread.Start();
+            }
+        }
 
-            uint appEntrySize = accessor.ReadUInt32(8);
-            uint appArrOffset = accessor.ReadUInt32(12);
-            uint appArrSize = accessor.ReadUInt32(16);
+        public double SampleFps(double? externalSensorFps)
+        {
+            DateTime now = DateTime.UtcNow;
+            double elapsed = (now - _lastSampleTime).TotalSeconds;
+            _lastSampleTime = now;
+
+            // 1. Priorité à RTSS (RivaTuner / MSI Afterburner) si actif
+            double? rtssFps = TryReadRtssFps();
+            if (rtssFps.HasValue && rtssFps.Value > 0)
+            {
+                ClearFrameCounts();
+                return rtssFps.Value;
+            }
+
+            // 2. Capteur externe éventuel (LibreHardwareMonitor / OpenHardwareMonitor)
+            if (externalSensorFps.HasValue && externalSensorFps.Value > 0)
+            {
+                ClearFrameCounts();
+                return Math.Round(externalSensorFps.Value, 0);
+            }
+
+            // 3. Calcul natif depuis les événements Present DXGI (DX10/11/12/Vulkan) & D3D9
+            KeyValuePair<uint, int>[] snapshot;
+            lock (_countsLock)
+            {
+                if (elapsed <= 0.05 || _pidFrameCounts.Count == 0)
+                {
+                    _pidFrameCounts.Clear();
+                    return 0;
+                }
+
+                snapshot = _pidFrameCounts.ToArray();
+                _pidFrameCounts.Clear();
+            }
 
             uint fgPid = GetForegroundProcessId();
-            double maxFps = 0;
+            int frames = 0;
 
-            for (uint i = 0; i < appArrSize; i++)
+            foreach (var kvp in snapshot)
             {
-                long entryOffset = appArrOffset + (long)i * appEntrySize;
-                if (entryOffset + 40 > accessor.Capacity)
+                if (kvp.Key == fgPid && kvp.Value > 0)
+                {
+                    frames = kvp.Value;
                     break;
-
-                uint pid = accessor.ReadUInt32(entryOffset);
-                if (pid == 0)
-                    continue;
-
-                uint statFlags = accessor.ReadUInt32(entryOffset + 32);
-                uint frames = accessor.ReadUInt32(entryOffset + 36);
-                uint time0 = accessor.ReadUInt32(entryOffset + 24);
-                uint time1 = accessor.ReadUInt32(entryOffset + 28);
-
-                if (time1 > time0 && frames > 0)
-                {
-                    double fps = frames * 1000.0 / (time1 - time0);
-                    if (pid == fgPid)
-                        return Math.Round(fps, 0);
-                    if (fps > maxFps)
-                        maxFps = fps;
                 }
-                else if (statFlags != 0 && entryOffset + 288 <= accessor.Capacity)
+            }
+
+            if (frames == 0)
+                frames = snapshot.Max(kvp => kvp.Value);
+
+            return Math.Round(frames / elapsed, 0);
+        }
+
+        private void ClearFrameCounts()
+        {
+            lock (_countsLock)
+            {
+                _pidFrameCounts.Clear();
+            }
+        }
+
+        private static double? TryReadRtssFps()
+        {
+            try
+            {
+                using var mmf = MemoryMappedFile.OpenExisting("RTSSSharedMemoryV2", MemoryMappedFileRights.Read);
+                using var accessor = mmf.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
+
+                uint signature = accessor.ReadUInt32(0);
+                if (signature != 0x53535452) // 'RTSS'
+                    return null;
+
+                uint appEntrySize = accessor.ReadUInt32(8);
+                uint appArrOffset = accessor.ReadUInt32(12);
+                uint appArrSize = accessor.ReadUInt32(16);
+
+                uint fgPid = GetForegroundProcessId();
+                double maxFps = 0;
+
+                for (uint i = 0; i < appArrSize; i++)
                 {
-                    uint instantFrameTimeUs = accessor.ReadUInt32(entryOffset + 284);
-                    if (instantFrameTimeUs > 0)
+                    long entryOffset = appArrOffset + (long)i * appEntrySize;
+                    if (entryOffset + 40 > accessor.Capacity)
+                        break;
+
+                    uint pid = accessor.ReadUInt32(entryOffset);
+                    if (pid == 0)
+                        continue;
+
+                    uint statFlags = accessor.ReadUInt32(entryOffset + 32);
+                    uint frames = accessor.ReadUInt32(entryOffset + 36);
+                    uint time0 = accessor.ReadUInt32(entryOffset + 24);
+                    uint time1 = accessor.ReadUInt32(entryOffset + 28);
+
+                    if (time1 > time0 && frames > 0)
                     {
-                        double fps = 1_000_000.0 / instantFrameTimeUs;
+                        double fps = frames * 1000.0 / (time1 - time0);
                         if (pid == fgPid)
                             return Math.Round(fps, 0);
                         if (fps > maxFps)
                             maxFps = fps;
                     }
+                    else if (statFlags != 0 && entryOffset + 288 <= accessor.Capacity)
+                    {
+                        uint instantFrameTimeUs = accessor.ReadUInt32(entryOffset + 284);
+                        if (instantFrameTimeUs > 0)
+                        {
+                            double fps = 1_000_000.0 / instantFrameTimeUs;
+                            if (pid == fgPid)
+                                return Math.Round(fps, 0);
+                            if (fps > maxFps)
+                                maxFps = fps;
+                        }
+                    }
+                }
+
+                return maxFps > 0 ? Math.Round(maxFps, 0) : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private bool TryStartEtwSession()
+        {
+            try
+            {
+                int structSize = Marshal.SizeOf<EVENT_TRACE_PROPERTIES>();
+                int nameBytes = (SessionName.Length + 1) * 2;
+                int totalSize = structSize + nameBytes;
+
+                var baseProps = new EVENT_TRACE_PROPERTIES
+                {
+                    Wnode = new WNODE_HEADER
+                    {
+                        BufferSize = (uint)totalSize,
+                        Flags = 0x00020000, // WNODE_FLAG_TRACED_GUID
+                        ClientContext = 1   // QPC
+                    },
+                    BufferSize = 64,
+                    MinimumBuffers = 2,
+                    MaximumBuffers = 16,
+                    LogFileMode = 0x00000100, // EVENT_TRACE_REAL_TIME_MODE
+                    FlushTimer = 1,
+                    LoggerNameOffset = (uint)structSize
+                };
+
+                IntPtr stopPtr = Marshal.AllocHGlobal(totalSize);
+                try
+                {
+                    ZeroMemory(stopPtr, totalSize);
+                    Marshal.StructureToPtr(baseProps, stopPtr, false);
+                    ControlTraceW(0, SessionName, stopPtr, 1 /* EVENT_TRACE_CONTROL_STOP */);
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(stopPtr);
+                }
+
+                _propertiesPtr = Marshal.AllocHGlobal(totalSize);
+                ZeroMemory(_propertiesPtr, totalSize);
+                Marshal.StructureToPtr(baseProps, _propertiesPtr, false);
+
+                uint status = StartTraceW(out _sessionHandle, SessionName, _propertiesPtr);
+                if (status != 0)
+                {
+                    App.Logs.Info($"[Overlay] Trace ETW FPS non démarrée (code Win32 : {status}).");
+                    return false;
+                }
+
+                Guid dxgi = DxgiProviderGuid;
+                Guid d3d9 = D3d9ProviderGuid;
+
+                EnableTraceEx2(_sessionHandle, ref dxgi, 1, 4, ulong.MaxValue, 0, 0, IntPtr.Zero);
+                EnableTraceEx2(_sessionHandle, ref d3d9, 1, 4, ulong.MaxValue, 0, 0, IntPtr.Zero);
+
+                _loggerNamePtr = Marshal.StringToHGlobalUni(SessionName);
+                _logfilePtr = Marshal.AllocHGlobal(LogfileBufferSize);
+                ZeroMemory(_logfilePtr, LogfileBufferSize);
+
+                Marshal.WriteIntPtr(_logfilePtr, OffsetLoggerName, _loggerNamePtr);
+                Marshal.WriteInt32(_logfilePtr, OffsetProcessTraceMode, 0x00000100 | 0x10000000); // REAL_TIME | EVENT_RECORD
+                Marshal.WriteIntPtr(_logfilePtr, OffsetEventRecordCallback, _recordCallbackPtr);
+
+                _traceHandle = OpenTraceW(_logfilePtr);
+                return _traceHandle != ulong.MaxValue && _traceHandle != 0;
+            }
+            catch (Exception ex)
+            {
+                App.Logs.Info($"[Overlay] Erreur initialisation ETW FPS : {ex.Message}");
+                return false;
+            }
+        }
+
+        private void RunTraceLoop()
+        {
+            try
+            {
+                ulong[] handles = [_traceHandle];
+                ProcessTrace(handles, 1, IntPtr.Zero, IntPtr.Zero);
+            }
+            catch
+            {
+                // Fin normale de la boucle lors de l'arrêt de la trace
+            }
+        }
+
+        private void OnEventRecord(IntPtr eventRecordPtr)
+        {
+            try
+            {
+                if (_disposed || eventRecordPtr == IntPtr.Zero)
+                    return;
+
+                uint pid = (uint)Marshal.ReadInt32(eventRecordPtr, 12);
+                if (pid == 0 || pid == _selfPid)
+                    return;
+
+                ushort eventId = (ushort)Marshal.ReadInt16(eventRecordPtr, 40);
+                if (eventId != 42 && eventId != 55 && eventId != 1)
+                    return;
+
+                byte[] guidBytes = new byte[16];
+                Marshal.Copy(IntPtr.Add(eventRecordPtr, 24), guidBytes, 0, 16);
+                var provider = new Guid(guidBytes);
+
+                if ((provider == DxgiProviderGuid && (eventId == 42 || eventId == 55)) ||
+                    (provider == D3d9ProviderGuid && eventId == 1))
+                {
+                    lock (_countsLock)
+                    {
+                        _pidFrameCounts.TryGetValue(pid, out int current);
+                        _pidFrameCounts[pid] = current + 1;
+                    }
                 }
             }
+            catch
+            {
+                // Empêche toute exception de traverser la frontière native ETW
+            }
+        }
 
-            return maxFps > 0 ? Math.Round(maxFps, 0) : null;
-        }
-        catch
+        public void Dispose()
         {
-            return null;
+            if (_disposed)
+                return;
+            _disposed = true;
+
+            try
+            {
+                if (_sessionHandle != 0 && _propertiesPtr != IntPtr.Zero)
+                    ControlTraceW(_sessionHandle, null, _propertiesPtr, 1 /* STOP */);
+            }
+            catch { }
+
+            try
+            {
+                if (_traceHandle != ulong.MaxValue && _traceHandle != 0)
+                    CloseTrace(_traceHandle);
+            }
+            catch { }
+
+            try
+            {
+                _traceThread?.Join(1000);
+            }
+            catch { }
+
+            if (_logfilePtr != IntPtr.Zero)
+            {
+                Marshal.FreeHGlobal(_logfilePtr);
+                _logfilePtr = IntPtr.Zero;
+            }
+
+            if (_loggerNamePtr != IntPtr.Zero)
+            {
+                Marshal.FreeHGlobal(_loggerNamePtr);
+                _loggerNamePtr = IntPtr.Zero;
+            }
+
+            if (_propertiesPtr != IntPtr.Zero)
+            {
+                Marshal.FreeHGlobal(_propertiesPtr);
+                _propertiesPtr = IntPtr.Zero;
+            }
+
+            GC.KeepAlive(_recordCallback);
         }
+
+        private static uint GetForegroundProcessId()
+        {
+            IntPtr hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero)
+                return 0;
+            _ = GetWindowThreadProcessId(hwnd, out uint pid);
+            return pid;
+        }
+
+        private static void ZeroMemory(IntPtr ptr, int length)
+        {
+            for (int i = 0; i < length; i++)
+                Marshal.WriteByte(ptr, i, 0);
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+        private delegate void EventRecordCallback(IntPtr eventRecord);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WNODE_HEADER
+        {
+            public uint BufferSize;
+            public uint ProviderId;
+            public ulong HistoricalContext;
+            public long TimeStamp;
+            public Guid Guid;
+            public uint ClientContext;
+            public uint Flags;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct EVENT_TRACE_PROPERTIES
+        {
+            public WNODE_HEADER Wnode;
+            public uint BufferSize;
+            public uint MinimumBuffers;
+            public uint MaximumBuffers;
+            public uint MaximumFileSize;
+            public uint LogFileMode;
+            public uint FlushTimer;
+            public uint EnableFlags;
+            public int AgeLimit;
+            public uint NumberOfBuffers;
+            public uint FreeBuffers;
+            public uint EventsLost;
+            public uint BuffersWritten;
+            public uint LogBuffersLost;
+            public uint RealTimeBuffersLost;
+            public IntPtr LoggerThreadId;
+            public uint LogFileNameOffset;
+            public uint LoggerNameOffset;
+        }
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint StartTraceW(out ulong SessionHandle, string SessionName, IntPtr Properties);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint ControlTraceW(ulong SessionHandle, string? SessionName, IntPtr Properties, uint ControlCode);
+
+        [DllImport("advapi32.dll")]
+        private static extern uint EnableTraceEx2(ulong TraceHandle, ref Guid ProviderId, uint ControlCode, byte Level, ulong MatchAnyKeyword, ulong MatchAllKeyword, uint Timeout, IntPtr EnableParameters);
+
+        [DllImport("advapi32.dll")]
+        private static extern ulong OpenTraceW(IntPtr Logfile);
+
+        [DllImport("advapi32.dll")]
+        private static extern uint ProcessTrace(ulong[] HandleArray, uint HandleCount, IntPtr StartTime, IntPtr EndTime);
+
+        [DllImport("advapi32.dll")]
+        private static extern uint CloseTrace(ulong TraceHandle);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
     }
 
     #endregion

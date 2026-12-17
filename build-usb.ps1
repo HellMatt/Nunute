@@ -83,22 +83,19 @@ dotnet clean -c Release --nologo -v quiet
 Write-Host "=== Compilation portable autonome v$targetVersion (win-x64 Single-File) ===" -ForegroundColor Cyan
 $escapedReleaseMessage = ($Message -replace '"', '\"' -replace ';', '%3B')
 
-dotnet publish $CsprojPath -c Release -r win-x64 --self-contained true `
-    -p:Version=$targetVersion `
-    -p:PublishSingleFile=true `
-    -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true `
-    -p:DebugType=none `
-    -p:DebugSymbols=false `
-    -o $OutputDir
-	
 if (-not [string]::IsNullOrWhiteSpace($Message)) {
     $env:ReleaseMessage = $Message
 }
 
 try {
-    dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "$OutputDir"
-    if ($LASTEXITCODE -ne 0) { throw "Échec de la compilation." }
+    dotnet publish $CsprojPath -c Release -r win-x64 --self-contained true `
+        -p:Version=$targetVersion `
+        -p:PublishSingleFile=true `
+        -p:IncludeNativeLibrariesForSelfExtract=true `
+        -p:EnableCompressionInSingleFile=true `
+        -p:DebugType=none `
+        -p:DebugSymbols=false `
+        -o $OutputDir
 }
 finally {
     Remove-Item Env:ReleaseMessage -ErrorAction SilentlyContinue

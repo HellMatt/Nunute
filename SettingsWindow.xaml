@@ -631,6 +631,10 @@
 			<TabItem Header="Overlay">
 				<controls:OverlaySettingsPanel />
 			</TabItem>
+			
+			<TabItem Header="Optimisation">
+				<controls:OptimizationPanel />
+			</TabItem>
         </TabControl>
     </DockPanel>
 </Window>

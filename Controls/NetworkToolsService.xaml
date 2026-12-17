@@ -1,0 +1,606 @@
+﻿<UserControl x:Class="Nunute.Controls.NetworkToolsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Nunute"
+             IsVisibleChanged="OnPanelIsVisibleChanged"
+             Unloaded="OnPanelUnloaded">
+
+    <UserControl.Resources>
+        <Style x:Key="NetModePillStyle" TargetType="RadioButton">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0284C7" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#0284C7" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0369A1" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="NetStatCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="9,6" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="4,6,4,4">
+        <!-- BANDEAU NAVIGATION DES 3 OUTILS RÉSEAU -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,10"
+                Margin="0,0,0,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton x:Name="ModeWolRadio"
+                                 GroupName="NetToolsMode"
+                                 Content="Wake-on-LAN"
+                                 IsChecked="True"
+                                 Style="{StaticResource NetModePillStyle}"
+                                 Checked="OnModeChanged" />
+                    <RadioButton x:Name="ModePingPortsRadio"
+                                 GroupName="NetToolsMode"
+                                 Content="Ping &amp; Ports TCP"
+                                 Style="{StaticResource NetModePillStyle}"
+                                 Checked="OnModeChanged" />
+                    <RadioButton x:Name="ModeDnsRadio"
+                                 GroupName="NetToolsMode"
+                                 Content="Comparaison DNS"
+                                 Style="{StaticResource NetModePillStyle}"
+                                 Margin="0"
+                                 Checked="OnModeChanged" />
+                </StackPanel>
+
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Wake-on-LAN &amp; Diagnostic réseau"
+                               FontSize="14.5"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock Text="Paquets magiques UDP, ping continu avec courbe de latence, test de ports TCP et résolution DNS comparée."
+                               FontSize="12"
+                               Margin="0,2,0,0"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- BARRE D'ÉTAT -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,6"
+                Margin="0,8,0,0">
+            <TextBlock x:Name="StatusText"
+                       Text="Prêt."
+                       FontSize="12"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource SecondaryTextBrush}" />
+        </Border>
+
+        <!-- CONTENEUR DES 3 SECTIONS -->
+        <Grid>
+            <!-- 1. WAKE-ON-LAN -->
+            <Grid x:Name="WolSection">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.15*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="1*" MinWidth="300" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Formulaire d'envoi -->
+                <Border Grid.Column="0"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="16,14">
+                    <StackPanel>
+                        <TextBlock Text="Envoyer un paquet magique (Wake-on-LAN)"
+                                   FontSize="14"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,10"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                        <TextBlock Text="Nom / Libellé (optionnel, pour le carnet)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBox x:Name="WolLabelBox"
+                                 local:WatermarkHelper.Watermark="Ex. PC-Accueil ou Serveur-GLPI"
+                                 Height="30" VerticalContentAlignment="Center" Padding="8,0" Margin="0,0,0,10" />
+
+                        <TextBlock Text="Adresse MAC de la machine cible" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBox x:Name="WolMacBox"
+                                 local:WatermarkHelper.Watermark="AA:BB:CC:DD:EE:FF (tirets, points ou sans séparateur)"
+                                 Height="32" VerticalContentAlignment="Center" FontFamily="Consolas" FontSize="13" Padding="8,0" Margin="0,0,0,10" />
+
+                        <TextBlock Text="Interface / Broadcast cible" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <DockPanel Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right"
+                                    Content="Actualiser"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Height="30" Padding="10,0" Margin="6,0,0,0" FontSize="11.5"
+                                    Click="OnRefreshBroadcastsClick" />
+                            <ComboBox x:Name="WolBroadcastCombo"
+                                      DisplayMemberPath="DisplayLabel"
+                                      Height="30"
+                                      VerticalContentAlignment="Center"
+                                      SelectionChanged="OnWolBroadcastSelectionChanged" />
+                        </DockPanel>
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.5*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="0.9*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="0.9*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="IP Broadcast / Cible" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBox x:Name="WolIpBox"
+                                         Text="255.255.255.255"
+                                         Height="30" VerticalContentAlignment="Center" FontFamily="Consolas" Padding="8,0" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Port UDP" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <ComboBox x:Name="WolPortCombo" Height="30" VerticalContentAlignment="Center" IsEditable="True" Text="9">
+                                    <ComboBoxItem Content="9" />
+                                    <ComboBoxItem Content="7" />
+                                </ComboBox>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Répétitions" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <ComboBox x:Name="WolRepeatCombo" Height="30" VerticalContentAlignment="Center" SelectedIndex="1">
+                                    <ComboBoxItem Content="1" Tag="1" />
+                                    <ComboBoxItem Content="3" Tag="3" />
+                                    <ComboBoxItem Content="5" Tag="5" />
+                                </ComboBox>
+                            </StackPanel>
+                        </Grid>
+
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <Button x:Name="WolSendBtn"
+                                    Content="Envoyer le paquet magique"
+                                    Style="{StaticResource PrimaryAccentButtonStyle}"
+                                    Height="34" Padding="16,0" Margin="0,0,8,0"
+                                    Click="OnSendWolClick" />
+                            <Button Content="Enregistrer dans le carnet"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Height="34" Padding="13,0"
+                                    Click="OnSaveWolHostClick" />
+                        </WrapPanel>
+
+                        <Border Background="{DynamicResource ControlBgBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="11,9">
+                            <TextBlock FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}">
+                                <Run FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" Text="Astuce VLAN / VPN : " />
+                                <Run Text="sur un poste multi-cartes ou derrière un VPN, sélectionnez plutôt l'adresse de broadcast du sous-réseau local (ex. 192.168.1.255) pour garantir la sortie sur la bonne interface." />
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Carnet local WoL -->
+                <Border Grid.Column="2"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="14,12">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button x:Name="DeleteWolHostBtn"
+                                    DockPanel.Dock="Right"
+                                    Content="Supprimer"
+                                    Style="{StaticResource DangerButtonStyle}"
+                                    Height="27" Padding="10,0" FontSize="11.5"
+                                    IsEnabled="False"
+                                    Click="OnDeleteWolHostClick" />
+                            <TextBlock Text="Carnet Wake-on-LAN"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                        </DockPanel>
+
+                        <Grid>
+                            <ListBox x:Name="WolHostsListBox"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     SelectionChanged="OnWolHostSelectionChanged"
+                                     MouseDoubleClick="OnWolHostDoubleClick">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource ControlBgBrush}"
+                                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="10,7"
+                                                Margin="0,0,0,4">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right"
+                                                        Content="Réveiller"
+                                                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                                                        Height="26" Padding="10,0" FontSize="11"
+                                                        Tag="{Binding}"
+                                                        Click="OnQuickWakeHostClick" />
+                                                <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                                    <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Subtitle}" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="Background" Value="Transparent" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+
+                            <TextBlock x:Name="WolEmptyHint"
+                                       Text="Aucune machine enregistrée. Double-cliquez une entrée pour charger ses paramètres."
+                                       FontSize="12"
+                                       FontStyle="Italic"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"
+                                       MaxWidth="250"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- 2. PING CONTINU & PORTS TCP -->
+            <Grid x:Name="PingPortsSection" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="1.35*" MinHeight="230" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="1*" MinHeight="170" />
+                </Grid.RowDefinitions>
+
+                <!-- Ping continu + Mini-courbe -->
+                <Border Grid.Row="0"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="12">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Intervalle :" FontSize="12" VerticalAlignment="Center" Margin="0,0,5,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <ComboBox x:Name="PingIntervalCombo" Height="29" Width="88" SelectedIndex="1" Margin="0,0,8,0" VerticalContentAlignment="Center">
+                                    <ComboBoxItem Content="500 ms" Tag="500" />
+                                    <ComboBoxItem Content="1 s" Tag="1000" />
+                                    <ComboBoxItem Content="2 s" Tag="2000" />
+                                </ComboBox>
+                                <Button x:Name="StartPingBtn"
+                                        Content="Démarrer ping"
+                                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                                        Height="29" Padding="12,0" Margin="0,0,6,0"
+                                        Click="OnStartPingClick" />
+                                <Button x:Name="StopPingBtn"
+                                        Content="Arrêter"
+                                        Style="{StaticResource DangerButtonStyle}"
+                                        Height="29" Padding="11,0"
+                                        Visibility="Collapsed"
+                                        Click="OnStopPingClick" />
+                            </StackPanel>
+
+                            <DockPanel Margin="0,0,10,0">
+                                <TextBlock DockPanel.Dock="Left" Text="Cible :" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBox x:Name="PingHostBox"
+                                         Text="1.1.1.1"
+                                         local:WatermarkHelper.Watermark="IP ou nom d'hôte (ex. 192.168.1.1, 1.1.1.1)"
+                                         Height="29" VerticalContentAlignment="Center" FontFamily="Consolas" Padding="8,0"
+                                         KeyDown="OnPingHostKeyDown" />
+                            </DockPanel>
+                        </DockPanel>
+
+                        <UniformGrid DockPanel.Dock="Top" Columns="6" Margin="0,0,-6,8">
+                            <Border Style="{StaticResource NetStatCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="Envoyés / Reçus" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock x:Name="PingCountText" Text="0 / 0" FontSize="14" FontWeight="Bold" Foreground="#38BDF8" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource NetStatCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="Pertes" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock x:Name="PingLossText" Text="0 %" FontSize="14" FontWeight="Bold" Foreground="#22C55E" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource NetStatCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="Dernier RTT" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock x:Name="PingLastText" Text="—" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource NetStatCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="Min / Max" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock x:Name="PingMinMaxText" Text="— / —" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource NetStatCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="Moyenne" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock x:Name="PingAvgText" Text="—" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource NetStatCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="Gigue (Jitter)" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock x:Name="PingJitterText" Text="—" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.6*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="1*" MinWidth="240" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0"
+                                    Background="#0F172A"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="7"
+                                    Padding="8">
+                                <Canvas x:Name="LatencyChartCanvas"
+                                        ClipToBounds="True"
+                                        SizeChanged="OnLatencyChartSizeChanged" />
+                            </Border>
+
+                            <TextBox Grid.Column="2"
+                                     x:Name="PingLogBox"
+                                     IsReadOnly="True"
+                                     FontFamily="Consolas"
+                                     FontSize="11"
+                                     Background="#0F172A"
+                                     Foreground="#E2E8F0"
+                                     BorderThickness="1"
+                                     BorderBrush="{DynamicResource CardBorderBrush}"
+                                     Padding="7,5"
+                                     VerticalScrollBarVisibility="Auto" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+
+                <GridSplitter Grid.Row="1" Height="8" HorizontalAlignment="Stretch" Background="Transparent" Cursor="SizeNS" />
+
+                <!-- Testeur de ports TCP -->
+                <Border Grid.Row="2"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="12">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="Web (80,443)" Style="{StaticResource SecondaryActionButtonStyle}" Height="27" Padding="8,0" Margin="0,0,4,0" FontSize="11" Click="OnPresetWebPortsClick" />
+                                <Button Content="Admin (22,445,3389,5900)" Style="{StaticResource SecondaryActionButtonStyle}" Height="27" Padding="8,0" Margin="0,0,4,0" FontSize="11" Click="OnPresetAdminPortsClick" />
+                                <Button Content="Imprimante" Style="{StaticResource SecondaryActionButtonStyle}" Height="27" Padding="8,0" Margin="0,0,8,0" FontSize="11" Click="OnPresetPrinterPortsClick" />
+                                <Button x:Name="TestPortsBtn"
+                                        Content="Tester les ports"
+                                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                                        Height="27" Padding="12,0" FontSize="11.5"
+                                        Click="OnTestPortsClick" />
+                            </WrapPanel>
+
+                            <DockPanel Margin="0,0,10,0">
+                                <TextBlock DockPanel.Dock="Left" Text="Ports TCP :" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBox x:Name="TcpPortsBox"
+                                         Text="22,80,443,445,3389,5900,9100"
+                                         Height="27" VerticalContentAlignment="Center" FontFamily="Consolas" FontSize="12" Padding="8,0" />
+                            </DockPanel>
+                        </DockPanel>
+
+                        <ItemsControl x:Name="PortsResultsItems">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource ControlBgBrush}"
+                                            BorderBrush="{Binding ColorHex}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="10,6"
+                                            Margin="0,0,6,6"
+                                            MinWidth="148">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding LatencyText}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                <TextBlock Text="{Binding Port, StringFormat=TCP {0}}" FontFamily="Consolas" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding ServiceName}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                            <TextBlock Text="{Binding StatusLabel}" FontSize="11.5" FontWeight="SemiBold" Foreground="{Binding ColorHex}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- 3. COMPARAISON DNS -->
+            <Border x:Name="DnsSection"
+                    Visibility="Collapsed"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="14,12">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button x:Name="DnsCompareBtn"
+                                        Content="Comparer la résolution"
+                                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                                        Height="32" Padding="14,0" Margin="6,0,0,0"
+                                        Click="OnDnsCompareClick" />
+                                <Button x:Name="FlushDnsBtn"
+                                        Content="Vider le cache DNS"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Height="32" Padding="12,0" Margin="6,0,0,0"
+                                        Click="OnFlushDnsClick" />
+                            </StackPanel>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.7*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="1*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         x:Name="DnsDomainBox"
+                                         Text="www.microsoft.com"
+                                         local:WatermarkHelper.Watermark="Domaine à résoudre (ex. google.com)"
+                                         Height="32" VerticalContentAlignment="Center" FontFamily="Consolas" Padding="8,0"
+                                         KeyDown="OnDnsDomainKeyDown" />
+                                <TextBox Grid.Column="2"
+                                         x:Name="DnsCustomServerBox"
+                                         local:WatermarkHelper.Watermark="DNS perso (optionnel, ex. 192.168.1.254)"
+                                         Height="32" VerticalContentAlignment="Center" FontFamily="Consolas" Padding="8,0" />
+                            </Grid>
+                        </DockPanel>
+
+                        <TextBlock x:Name="DnsSummaryText"
+                                   Text="Interroge en parallèle vos DNS système/DHCP et les résolveurs publics (Cloudflare 1.1.1.1, Google 8.8.8.8, Quad9 9.9.9.9) en enregistrements A."
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </StackPanel>
+
+                    <ListBox x:Name="DnsResultsListBox"
+                             Background="Transparent"
+                             BorderThickness="0">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Focusable" Value="False" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource ControlBgBrush}"
+                                        BorderBrush="{DynamicResource CardBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="7"
+                                        Padding="12,9"
+                                        Margin="0,0,0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="165" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="78" />
+                                            <ColumnDefinition Width="78" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ServerLabel}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            <TextBlock Text="{Binding ServerIp}" FontFamily="Consolas" FontSize="11.5" Foreground="#38BDF8" />
+                                        </StackPanel>
+
+                                        <TextBox Grid.Column="1"
+                                                 Text="{Binding AddressesText, Mode=OneWay}"
+                                                 IsReadOnly="True"
+                                                 BorderThickness="0"
+                                                 Background="Transparent"
+                                                 VerticalAlignment="Center"
+                                                 FontFamily="Consolas"
+                                                 FontSize="12.5"
+                                                 TextWrapping="Wrap"
+                                                 Margin="8,0"
+                                                 Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                            <TextBlock Text="TTL" FontSize="10" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                            <TextBlock Text="{Binding TtlText}" FontFamily="Consolas" FontSize="12" HorizontalAlignment="Right" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,0,10,0">
+                                            <TextBlock Text="Temps" FontSize="10" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                            <TextBlock Text="{Binding LatencyText}" FontFamily="Consolas" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        </StackPanel>
+
+                                        <Border Grid.Column="4"
+                                                Background="{Binding ColorHex}"
+                                                CornerRadius="5"
+                                                Padding="9,3"
+                                                MinWidth="88"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding StatusLabel}"
+                                                       FontSize="10.5"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Center"
+                                                       Foreground="White" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

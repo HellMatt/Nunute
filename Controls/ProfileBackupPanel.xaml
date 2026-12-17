@@ -1,0 +1,541 @@
+﻿<UserControl x:Class="Nunute.Controls.ProfileBackupPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Nunute"
+             AllowDrop="True"
+             DragOver="OnPanelDragOver"
+             Drop="OnPanelDrop"
+             IsVisibleChanged="OnPanelIsVisibleChanged"
+             Unloaded="OnPanelUnloaded">
+
+    <UserControl.Resources>
+        <Style x:Key="ModePillStyle" TargetType="RadioButton">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0284C7" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#0284C7" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0369A1" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="4,6,4,4">
+        <!-- BANDEAU NAVIGATION : SAUVEGARDER / RESTAURER -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,10"
+                Margin="0,0,0,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton x:Name="ModeBackupRadio"
+                                 GroupName="ProfileBackupMode"
+                                 Content="Sauvegarder un profil"
+                                 IsChecked="True"
+                                 Style="{StaticResource ModePillStyle}"
+                                 Checked="OnModeChanged" />
+                    <RadioButton x:Name="ModeRestoreRadio"
+                                 GroupName="ProfileBackupMode"
+                                 Content="Restaurer / Migrer"
+                                 Style="{StaticResource ModePillStyle}"
+                                 Margin="0"
+                                 Checked="OnModeChanged" />
+                </StackPanel>
+
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Sauvegarde &amp; migration de profil utilisateur"
+                               FontSize="14.5"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock Text="Dossiers personnels, favoris Chrome/Edge/Brave/Firefox, liste des imprimantes et inventaire logiciel."
+                               FontSize="12"
+                               Margin="0,2,0,0"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- BARRE PROGRESSION & STATUT -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,7"
+                Margin="0,8,0,0">
+            <StackPanel>
+                <DockPanel x:Name="ProgressRow" Visibility="Collapsed" Margin="0,0,0,5">
+                    <TextBlock x:Name="OperationProgressText"
+                               DockPanel.Dock="Right"
+                               FontFamily="Consolas"
+                               FontSize="11"
+                               Margin="10,0,0,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <ProgressBar x:Name="OperationProgressBar"
+                                 Height="10"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Foreground="#0284C7"
+                                 Background="{DynamicResource ControlBgBrush}"
+                                 BorderBrush="{DynamicResource CardBorderBrush}"
+                                 BorderThickness="1" />
+                </DockPanel>
+
+                <TextBlock x:Name="StatusText"
+                           Text="Prêt."
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+            </StackPanel>
+        </Border>
+
+        <!-- CONTENEUR DES 2 MODES -->
+        <Grid>
+            <!-- MODE 1 : SAUVEGARDER -->
+            <DockPanel x:Name="BackupSection">
+                <!-- Profil source & destination -->
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="14,11"
+                        Margin="0,0,0,10">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="Profil source :"
+                                       FontWeight="SemiBold"
+                                       Width="120"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <Button x:Name="RefreshProfilesBtn"
+                                    DockPanel.Dock="Right"
+                                    Content="Actualiser"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Height="30" Padding="12,0" Margin="8,0,0,0"
+                                    Click="OnRefreshProfilesClick" />
+                            <ComboBox x:Name="SourceProfileCombo"
+                                      DisplayMemberPath="DisplayLabel"
+                                      Height="30"
+                                      VerticalContentAlignment="Center"
+                                      Padding="6,2"
+                                      SelectionChanged="OnSourceProfileChanged" />
+                        </DockPanel>
+
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="Destination :"
+                                       FontWeight="SemiBold"
+                                       Width="120"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <Button x:Name="BrowseDestBtn"
+                                    DockPanel.Dock="Right"
+                                    Content="Parcourir..."
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Height="30" Padding="12,0" Margin="8,0,0,0"
+                                    Click="OnBrowseDestClick" />
+                            <TextBox x:Name="BackupDestBox"
+                                     local:WatermarkHelper.Watermark="D:\Sauvegardes (un sous-dossier horodaté sera créé)"
+                                     Height="30"
+                                     VerticalContentAlignment="Center"
+                                     FontFamily="Consolas"
+                                     FontSize="12"
+                                     Padding="8,0"
+                                     TextChanged="OnBackupDestTextChanged" />
+                        </DockPanel>
+
+                        <DockPanel Margin="120,5,0,0">
+                            <CheckBox x:Name="SkipCloudCheck"
+                                      DockPanel.Dock="Right"
+                                      Content="Ignorer les fichiers OneDrive uniquement en ligne"
+                                      IsChecked="True"
+                                      FontSize="11.5"
+                                      VerticalAlignment="Center"
+                                      Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <TextBlock x:Name="DestFreeSpaceText"
+                                       Text="Choisissez un disque ou dossier de destination (ex. disque externe ou clé USB)."
+                                       FontSize="11.5"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Barre d'action sauvegarde -->
+                <Border DockPanel.Dock="Bottom"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="12,9"
+                        Margin="0,10,0,0">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="OpenLastBackupBtn"
+                                    Content="Ouvrir la sauvegarde"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Height="32" Padding="12,0" Margin="0,0,8,0"
+                                    Visibility="Collapsed"
+                                    Click="OnOpenLastBackupClick" />
+                            <Button x:Name="CancelBackupBtn"
+                                    Content="Arrêter"
+                                    Style="{StaticResource DangerButtonStyle}"
+                                    Height="32" Padding="12,0" Margin="0,0,8,0"
+                                    Visibility="Collapsed"
+                                    Click="OnCancelOperationClick" />
+                            <Button x:Name="StartBackupBtn"
+                                    Content="Lancer la sauvegarde"
+                                    Style="{StaticResource PrimaryAccentButtonStyle}"
+                                    Height="32" Padding="16,0"
+                                    Click="OnStartBackupClick" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="BackupSelectionSummaryText"
+                                   Text="0 élément sélectionné"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                    </DockPanel>
+                </Border>
+
+                <!-- Liste des éléments à sauvegarder -->
+                <Border Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="12">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="SelectAllBackupBtn"
+                                        Content="Tout cocher"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Height="28" Padding="10,0" Margin="0,0,6,0" FontSize="11.5"
+                                        Click="OnSelectAllBackupClick" />
+                                <Button x:Name="DeselectAllBackupBtn"
+                                        Content="Tout décocher"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Height="28" Padding="10,0" Margin="0,0,6,0" FontSize="11.5"
+                                        Click="OnDeselectAllBackupClick" />
+                                <Button x:Name="ScanSizesBtn"
+                                        Content="Analyser les tailles"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Height="28" Padding="11,0" FontSize="11.5"
+                                        Click="OnScanSizesClick" />
+                            </WrapPanel>
+
+                            <TextBlock Text="Éléments détectés pour ce profil"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                        </DockPanel>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="BackupItemsList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource ControlBgBrush}"
+                                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="7"
+                                                Padding="10,7"
+                                                Margin="0,0,0,5">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right"
+                                                           Text="{Binding SizeLabel}"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"
+                                                           Margin="12,0,2,0"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          VerticalContentAlignment="Center"
+                                                          Cursor="Hand"
+                                                          Checked="OnBackupItemToggled"
+                                                          Unchecked="OnBackupItemToggled">
+                                                    <StackPanel Margin="6,0,0,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Title}"
+                                                                       FontSize="13"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                                                            <Border Background="#334155"
+                                                                    CornerRadius="4"
+                                                                    Padding="5,1"
+                                                                    Margin="8,0,0,0"
+                                                                    VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Category}"
+                                                                           FontSize="10"
+                                                                           FontWeight="Bold"
+                                                                           Foreground="#E2E8F0" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Description}"
+                                                                   FontSize="11.5"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                    </StackPanel>
+                                                </CheckBox>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </DockPanel>
+
+            <!-- MODE 2 : RESTAURER / MIGRER -->
+            <DockPanel x:Name="RestoreSection" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="14,11"
+                        Margin="0,0,0,10">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="Dossier sauvegarde :"
+                                       FontWeight="SemiBold"
+                                       Width="135"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button x:Name="BrowseRestoreBtn"
+                                        Content="Parcourir..."
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Height="30" Padding="12,0" Margin="8,0,0,0"
+                                        Click="OnBrowseRestoreClick" />
+                                <Button x:Name="LoadManifestBtn"
+                                        Content="Charger"
+                                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                                        Height="30" Padding="12,0" Margin="6,0,0,0"
+                                        Click="OnLoadManifestClick" />
+                            </StackPanel>
+                            <TextBox x:Name="RestoreSourceBox"
+                                     local:WatermarkHelper.Watermark="Glissez-déposez un dossier NunuteBackup_... ici"
+                                     Height="30"
+                                     VerticalContentAlignment="Center"
+                                     FontFamily="Consolas"
+                                     FontSize="12"
+                                     Padding="8,0" />
+                        </DockPanel>
+
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="Profil cible :"
+                                       FontWeight="SemiBold"
+                                       Width="135"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="TargetProfileCombo"
+                                      DisplayMemberPath="DisplayLabel"
+                                      Height="30"
+                                      VerticalContentAlignment="Center"
+                                      Padding="6,2" />
+                        </DockPanel>
+
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="En cas de conflit :"
+                                       FontWeight="SemiBold"
+                                       Width="135"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ConflictModeCombo"
+                                      Height="30"
+                                      Width="330"
+                                      HorizontalAlignment="Left"
+                                      VerticalContentAlignment="Center"
+                                      SelectedIndex="0">
+                                <ComboBoxItem Content="Ignorer les fichiers déjà existants (recommandé)" />
+                                <ComboBoxItem Content="Écraser si la sauvegarde est plus récente" />
+                                <ComboBoxItem Content="Tout écraser (demande confirmation)" />
+                            </ComboBox>
+                        </DockPanel>
+
+                        <Border x:Name="ManifestInfoBorder"
+                                Visibility="Collapsed"
+                                Background="{DynamicResource ControlBgBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="10,7"
+                                Margin="0,9,0,0">
+                            <DockPanel>
+                                <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="ViewBackupPrintersBtn"
+                                            Content="Voir imprimantes"
+                                            Style="{StaticResource SecondaryActionButtonStyle}"
+                                            Height="26" Padding="9,0" Margin="0,0,6,0" FontSize="11.5"
+                                            Visibility="Collapsed"
+                                            Click="OnViewBackupPrintersClick" />
+                                    <Button x:Name="OpenBackupAppsBtn"
+                                            Content="Liste logiciels (CSV)"
+                                            Style="{StaticResource SecondaryActionButtonStyle}"
+                                            Height="26" Padding="9,0" Margin="0,0,6,0" FontSize="11.5"
+                                            Visibility="Collapsed"
+                                            Click="OnOpenBackupAppsClick" />
+                                    <Button x:Name="OpenRestoreFolderBtn"
+                                            Content="Ouvrir dossier"
+                                            Style="{StaticResource SecondaryActionButtonStyle}"
+                                            Height="26" Padding="9,0" FontSize="11.5"
+                                            Click="OnOpenRestoreFolderClick" />
+                                </WrapPanel>
+                                <TextBlock x:Name="ManifestInfoText"
+                                           FontSize="12"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Barre d'action restauration -->
+                <Border DockPanel.Dock="Bottom"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="12,9"
+                        Margin="0,10,0,0">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="CancelRestoreBtn"
+                                    Content="Arrêter"
+                                    Style="{StaticResource DangerButtonStyle}"
+                                    Height="32" Padding="12,0" Margin="0,0,8,0"
+                                    Visibility="Collapsed"
+                                    Click="OnCancelOperationClick" />
+                            <Button x:Name="StartRestoreBtn"
+                                    Content="Restaurer la sélection"
+                                    Style="{StaticResource PrimaryAccentButtonStyle}"
+                                    Height="32" Padding="16,0"
+                                    IsEnabled="False"
+                                    Click="OnStartRestoreClick" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="RestoreSelectionSummaryText"
+                                   Text="Aucune sauvegarde chargée."
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                    </DockPanel>
+                </Border>
+
+                <!-- Contenu de la sauvegarde -->
+                <Border Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="12">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="Contenu de la sauvegarde à restaurer"
+                                   FontSize="14"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,8"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                        <Grid>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="RestoreItemsList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource ControlBgBrush}"
+                                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="7"
+                                                    Padding="10,7"
+                                                    Margin="0,0,0,5">
+                                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          IsEnabled="{Binding CanRestoreFiles}"
+                                                          VerticalContentAlignment="Center"
+                                                          Cursor="Hand"
+                                                          Checked="OnRestoreItemToggled"
+                                                          Unchecked="OnRestoreItemToggled">
+                                                    <StackPanel Margin="6,0,0,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Title}"
+                                                                       FontSize="13"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                                                            <Border Background="#334155"
+                                                                    CornerRadius="4"
+                                                                    Padding="5,1"
+                                                                    Margin="8,0,0,0"
+                                                                    VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Category}"
+                                                                           FontSize="10"
+                                                                           FontWeight="Bold"
+                                                                           Foreground="#E2E8F0" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding DetailsLine}"
+                                                                   FontSize="11.5"
+                                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                    </StackPanel>
+                                                </CheckBox>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+
+                            <TextBlock x:Name="RestoreEmptyHint"
+                                       Text="Sélectionnez ou glissez-déposez un dossier de sauvegarde contenant nunute-profile-backup.json."
+                                       FontStyle="Italic"
+                                       FontSize="12"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

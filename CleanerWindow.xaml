@@ -1,6 +1,7 @@
 <Window x:Class="Nunute.CleanerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Nunute.Controls"
         Title="{DynamicResource cln_window_title}"
         Width="1060"
         Height="680"
@@ -159,6 +160,14 @@
                            TextTrimming="CharacterEllipsis" />
             </DockPanel>
         </StackPanel>
+
+        <!-- Module Windows.old (pleine largeur, au-dessus de la barre Nettoyer / Fermer) -->
+        <ScrollViewer DockPanel.Dock="Bottom"
+                      VerticalScrollBarVisibility="Auto"
+                      MaxHeight="250"
+                      Margin="0,2,0,0">
+            <controls:WindowsOldPanel x:Name="WindowsOldSection" />
+        </ScrollViewer>
 
         <!-- Zone centrale : Catégories à gauche + Détails des fichiers détectés à droite -->
         <Grid>

@@ -692,6 +692,26 @@
                                        HorizontalAlignment="Center" />
                         </StackPanel>
                     </RadioButton>
+					
+					<!-- 5b. Scripts -->
+                    <RadioButton x:Name="NavScriptsBtn"
+                                 GroupName="MainNavView"
+                                 Style="{StaticResource SquareNavTabStyle}"
+                                 Margin="0,0,6,0"
+                                 Checked="OnNavTabChanged">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Width="20" Height="20"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,0,0,4"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                  Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M13,9V3.5L18.5,9H13M10.5,17.5L8,15L10.5,12.5L11.55,13.55L10.1,15L11.55,16.45L10.5,17.5M13.5,17.5L12.45,16.45L13.9,15L12.45,13.55L13.5,12.5L16,15L13.5,17.5Z" />
+                            <TextBlock Text="Scripts"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
 
                     <!-- 6. Fiche PC -->
                     <Button x:Name="SystemInfoBtn"
@@ -2527,6 +2547,9 @@
                     </DockPanel>
                 </Border>
             </DockPanel>
+			
+			<!-- VUE PRINCIPALE : SCRIPTS -->
+			<controls:ScriptsPanel x:Name="ScriptsView" Visibility="Collapsed" />
 
             <!-- VUE 7 : MENU OUTILS (2 COLONNES) -->
             <ScrollViewer x:Name="ToolsView"
@@ -2921,9 +2944,491 @@
                                 </StackPanel>
                             </Grid>
                         </Button>
+						
+						<!-- 17. Optimisation & Maintenance -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolOptimizationClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#0284C7">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Optimisation &amp; Maintenance" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="Nettoyage temporaire, DISM/SFC, cache DNS/Windows Update et réglages registre réversibles."
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+						
+						<!-- 18. Spouleur & Imprimantes -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolSpoolerClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#6366F1">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M18,3H6V7H18M19,12A1,1 0 0,1 18,11A1,1 0 0,1 19,10A1,1 0 0,1 20,11A1,1 0 0,1 19,12M16,19H8V14H16M19,8H5A3,3 0 0,0 2,11V17H6V21H18V17H22V11A3,3 0 0,0 19,8Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Spouleur &amp; Imprimantes" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="État du spouleur, purge des travaux bloqués, ports IP, page de test et export CSV/JSON."
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+						
+						<!-- 19. Débloqueur de fichiers verrouillés -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolFileUnlockerClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#DC2626">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10A2,2 0 0,1 6,8H15V6A3,3 0 0,0 12,3A3,3 0 0,0 9,6H7A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,17A2,2 0 0,0 14,15A2,2 0 0,0 12,13A2,2 0 0,0 10,15A2,2 0 0,0 12,17Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Débloqueur de fichiers" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="Identifie les processus ou services qui verrouillent un fichier/dossier (Restart Manager) et permet de les libérer."
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 20. Audit sécurité & BitLocker -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolSecurityAuditClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#059669">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M12,7C13.4,7 14.8,8.1 14.8,9.5V11C15.4,11 16,11.6 16,12.3V15.8C16,16.4 15.4,17 14.7,17H9.2C8.6,17 8,16.4 8,15.7V12.2C8,11.6 8.6,11 9.2,11V9.5C9.2,8.1 10.6,7 12,7M12,8.2C11.2,8.2 10.5,8.7 10.5,9.5V11H13.5V9.5C13.5,8.7 12.8,8.2 12,8.2Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Audit sécurité &amp; BitLocker" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="État de Defender, pare-feu, UAC, TPM, Secure Boot, chiffrement BitLocker et clés de récupération."
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 21. Comptes locaux & Profils -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolLocalAccountsClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#2563EB">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M16,13C15.71,13 15.38,13 15.03,13.05C16.19,13.89 17,15 17,16.5V19H23V16.5C23,14.17 18.33,13 16,13M8,13C5.67,13 1,14.17 1,16.5V19H15V16.5C15,14.17 10.33,13 8,13M8,11A3,3 0 0,0 11,8A3,3 0 0,0 8,5A3,3 0 0,0 5,8A3,3 0 0,0 8,11M16,11A3,3 0 0,0 19,8A3,3 0 0,0 16,5A3,3 0 0,0 13,8A3,3 0 0,0 16,11Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Comptes locaux &amp; Profils" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="Statut des comptes locaux, groupe Administrateurs, taille de C:\Users et détection des profils orphelins."
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 22. Test matériel express -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolHardwareTestClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#7C3AED">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M19,10H17V8H19M19,13H17V11H19M16,10H14V8H16M16,13H14V11H16M16,17H8V15H16M7,10H5V8H7M7,13H5V11H7M8,11H10V13H8M8,8H10V10H8M11,11H13V13H11M11,8H13V10H11M20,5H4A2,2 0 0,0 2,7V17A2,2 0 0,0 4,19H20A2,2 0 0,0 22,17V7A2,2 0 0,0 20,5Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Test matériel express" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="Mires écran plein écran (pixels morts), testeur de clavier interactif et détection de double-clic souris."
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 23. Sauvegarde / Migration de profil -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolProfileBackupClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#0D9488">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M19.35,10.04C18.67,6.59 15.64,4 12,4C9.11,4 6.6,5.64 5.35,8.04C2.34,8.36 0,10.91 0,14A6,6 0 0,0 6,20H19A5,5 0 0,0 24,15C24,12.36 21.95,10.22 19.35,10.04M14,13V17H10V13H7L12,8L17,13H14Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Sauvegarde / Migration profil" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="Copie sélective des dossiers utilisateur, favoris Chrome/Edge/Firefox et export de la liste d'imprimantes."
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 24. Vérificateur d'empreintes & signatures -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolHashVerifierClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#4F46E5">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M13,9V3.5L18.5,9H13M10.94,19L7.4,15.46L8.81,14.05L10.94,16.17L15.19,11.93L16.6,13.34L10.94,19Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Empreintes &amp; signatures" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="Calcul et comparaison MD5 / SHA-1 / SHA-256 / SHA-512 et contrôle de signature Authenticode."
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- 25. Générateur de mots de passe forts -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolPasswordGeneratorClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#EA580C">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M17,12V14H15V12H17M13,12V14H11V12H13M9,12V14H7V12H9M20,6H4A2,2 0 0,0 2,8V16A2,2 0 0,0 4,18H20A2,2 0 0,0 22,16V8A2,2 0 0,0 20,6M20,16H4V8H20V16Z" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Générateur de mots de passe" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="Génération cryptographique locale, estimation d'entropie, mode aléatoire ou phrase secrète."
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+						
+						<!-- 26. Wake-on-LAN & Diagnostic réseau -->
+                        <Button Style="{StaticResource ToolCardButtonStyle}"
+                                Click="OnOpenToolNetworkToolsClick">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="46" Height="46" CornerRadius="8" Background="#0EA5E9">
+                                    <Path Width="22" Height="22" Stretch="Uniform" Fill="White"
+                                          Data="M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16.56,5.44M13,3H11V13H13" />
+                                </Border>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Wake-on-LAN &amp; Réseau" FontSize="15" FontWeight="Bold" />
+                                    <TextBlock Text="Paquets magiques WoL, ping continu avec courbe de latence, test de ports TCP et comparaison DNS."
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
                     </UniformGrid>
                 </StackPanel>
             </ScrollViewer>
+			
+			<!-- VUE 8 : OPTIMISATION & MAINTENANCE -->
+            <DockPanel x:Name="OptimizationView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Optimisation &amp; Maintenance" />
+                    </DockPanel>
+                </Border>
+
+                <controls:OptimizationPanel />
+            </DockPanel>
+			
+			<!-- VUE 9 : SPOULEUR & IMPRIMANTES -->
+            <DockPanel x:Name="PrintSpoolerView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Spouleur &amp; Imprimantes" />
+                    </DockPanel>
+                </Border>
+
+                <controls:PrintSpoolerPanel />
+            </DockPanel>
+			
+			<!-- VUE 10 : DÉBLOQUEUR DE FICHIERS VERROUILLÉS -->
+            <DockPanel x:Name="FileUnlockerView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Débloqueur de fichiers verrouillés" />
+                    </DockPanel>
+                </Border>
+                <controls:FileUnlockerPanel />
+            </DockPanel>
+
+            <!-- VUE 11 : AUDIT SÉCURITÉ & BITLOCKER -->
+            <DockPanel x:Name="SecurityAuditView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Audit sécurité &amp; BitLocker" />
+                    </DockPanel>
+                </Border>
+                <controls:SecurityAuditPanel />
+            </DockPanel>
+
+            <!-- VUE 12 : COMPTES LOCAUX & PROFILS -->
+            <DockPanel x:Name="LocalAccountsView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Comptes locaux &amp; Profils" />
+                    </DockPanel>
+                </Border>
+                <controls:LocalAccountsPanel />
+            </DockPanel>
+
+            <!-- VUE 13 : TEST MATÉRIEL EXPRESS -->
+            <DockPanel x:Name="HardwareTestView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Test matériel express" />
+                    </DockPanel>
+                </Border>
+                <controls:HardwareTestPanel />
+            </DockPanel>
+
+            <!-- VUE 14 : SAUVEGARDE / MIGRATION DE PROFIL -->
+            <DockPanel x:Name="ProfileBackupView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Sauvegarde / Migration de profil" />
+                    </DockPanel>
+                </Border>
+                <controls:ProfileBackupPanel />
+            </DockPanel>
+
+            <!-- VUE 15 : VÉRIFICATEUR D'EMPREINTES & SIGNATURES -->
+            <DockPanel x:Name="HashVerifierView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Vérificateur d'empreintes &amp; signatures" />
+                    </DockPanel>
+                </Border>
+                <controls:HashVerifierPanel />
+            </DockPanel>
+
+            <!-- VUE 16 : GÉNÉRATEUR DE MOTS DE PASSE -->
+            <DockPanel x:Name="PasswordGeneratorView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Générateur de mots de passe forts" />
+                    </DockPanel>
+                </Border>
+                <controls:PasswordGeneratorPanel />
+            </DockPanel>
+			
+			<!-- VUE 17 : WAKE-ON-LAN & DIAGNOSTIC RÉSEAU -->
+            <DockPanel x:Name="NetworkToolsView" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8,5"
+                        Margin="0,0,0,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Left"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Content="{DynamicResource tools_back_btn}"
+                                Padding="12,4"
+                                Click="OnBackToToolsClick" />
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="12,0,0,0"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Wake-on-LAN &amp; Diagnostic réseau" />
+                    </DockPanel>
+                </Border>
+                <controls:NetworkToolsPanel />
+            </DockPanel>
         </Grid>
 	</DockPanel>
 </Window>

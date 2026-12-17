@@ -173,25 +173,27 @@ public partial class MainWindow : Window
 
     private void OnNavTabChanged(object sender, RoutedEventArgs e)
     {
-        if (!IsInitialized || ApplicationsView is null || ShortcutsView is null || DebloatView is null || DiskSpaceView is null || AdvancedView is null)
+        if (!IsInitialized || ApplicationsView is null || ShortcutsView is null || DebloatView is null ||
+            DiskSpaceView is null || AdvancedView is null || NetworkScanView is null || ToolsView is null || ScriptsView is null)
             return;
-		
-		if (!_isBusy && _batchCompletedOk)
+
+        if (!_isBusy && _batchCompletedOk)
             HideBatchProgressBars();
 
         bool showApps = NavAppsBtn.IsChecked == true;
         bool showDiskSpace = NavDiskSpaceBtn.IsChecked == true;
         bool showAdvanced = NavAdvancedBtn.IsChecked == true;
         bool showNetwork = NavNetworkBtn.IsChecked == true;
+        bool showScripts = NavScriptsBtn.IsChecked == true;
         bool showTools = NavToolsBtn.IsChecked == true;
 
         ApplicationsView.Visibility = showApps ? Visibility.Visible : Visibility.Collapsed;
-        ShortcutsView.Visibility = Visibility.Collapsed;
-        DebloatView.Visibility = Visibility.Collapsed;
         DiskSpaceView.Visibility = showDiskSpace ? Visibility.Visible : Visibility.Collapsed;
         AdvancedView.Visibility = showAdvanced ? Visibility.Visible : Visibility.Collapsed;
         NetworkScanView.Visibility = showNetwork ? Visibility.Visible : Visibility.Collapsed;
+        ScriptsView.Visibility = showScripts ? Visibility.Visible : Visibility.Collapsed;
         ToolsView.Visibility = showTools ? Visibility.Visible : Visibility.Collapsed;
+        CollapseToolSubViews();
 
         if (showAdvanced)
         {
@@ -4442,9 +4444,10 @@ public partial class MainWindow : Window
         AdvancedView.Visibility = Visibility.Collapsed;
         DiskSpaceView.Visibility = Visibility.Collapsed;
         NetworkScanView.Visibility = Visibility.Collapsed;
-        ShortcutsView.Visibility = Visibility.Collapsed;
-        DebloatView.Visibility = Visibility.Collapsed;
+        if (ScriptsView is not null)
+            ScriptsView.Visibility = Visibility.Collapsed;
         ToolsView.Visibility = Visibility.Visible;
+        CollapseToolSubViews();
         UpdateActionButtons();
     }
 
@@ -4459,9 +4462,7 @@ public partial class MainWindow : Window
 
     private void OnOpenToolShortcutsClick(object sender, RoutedEventArgs e)
     {
-        ToolsView.Visibility = Visibility.Collapsed;
-        DebloatView.Visibility = Visibility.Collapsed;
-        ShortcutsView.Visibility = Visibility.Visible;
+        OpenToolSubView(ShortcutsView);
         _shortcutsService.RefreshDesktopStates();
         RebuildShortcutsList();
         UpdateActionButtons();
@@ -4469,9 +4470,7 @@ public partial class MainWindow : Window
 
     private void OnOpenToolDebloatClick(object sender, RoutedEventArgs e)
     {
-        ToolsView.Visibility = Visibility.Collapsed;
-        ShortcutsView.Visibility = Visibility.Collapsed;
-        DebloatView.Visibility = Visibility.Visible;
+        OpenToolSubView(DebloatView);
         RefreshDebloatLocalization();
         UpdateActionButtons();
     }
@@ -4516,4 +4515,70 @@ public partial class MainWindow : Window
     private void OnOpenIpProfileSwitcherClick(object sender, RoutedEventArgs e) =>
         OpenToolWindow(() => new IpProfileSwitcherWindow());
 
+	private OptimizationWindow? _optimizationWindow;
+
+	private void OnOpenOptimizationClick(object sender, RoutedEventArgs e)
+	{
+		if (_optimizationWindow is null || !_optimizationWindow.IsLoaded)
+		{
+			_optimizationWindow = new OptimizationWindow { Owner = this };
+			_optimizationWindow.Closed += (_, _) => _optimizationWindow = null;
+			_optimizationWindow.Show();
+			return;
+		}
+
+		if (_optimizationWindow.WindowState == WindowState.Minimized)
+			_optimizationWindow.WindowState = WindowState.Normal;
+
+		_optimizationWindow.Activate();
+	}
+	
+	private void CollapseToolSubViews()
+	{
+		ShortcutsView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		DebloatView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		OptimizationView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		PrintSpoolerView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		FileUnlockerView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		SecurityAuditView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		LocalAccountsView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		HardwareTestView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		ProfileBackupView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		HashVerifierView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		PasswordGeneratorView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+		NetworkToolsView?.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
+	}
+
+	private void OpenToolSubView(FrameworkElement viewToShow)
+    {
+        ApplicationsView.Visibility = Visibility.Collapsed;
+        DiskSpaceView.Visibility = Visibility.Collapsed;
+        AdvancedView.Visibility = Visibility.Collapsed;
+        NetworkScanView.Visibility = Visibility.Collapsed;
+        if (ScriptsView is not null)
+            ScriptsView.Visibility = Visibility.Collapsed;
+        ToolsView.Visibility = Visibility.Collapsed;
+
+        CollapseToolSubViews();
+        viewToShow.Visibility = Visibility.Visible;
+
+        AppsBottomActions.Visibility = Visibility.Collapsed;
+        ShortcutsBottomActions.Visibility = Visibility.Collapsed;
+        DebloatBottomActions.Visibility = Visibility.Collapsed;
+        AdvancedBottomActions.Visibility = Visibility.Collapsed;
+        ExportPs1Btn.Visibility = Visibility.Collapsed;
+        CreateRestorePointCheckBox.Visibility = Visibility.Collapsed;
+        CancelBatchBtn.Visibility = Visibility.Collapsed;
+    }
+
+	private void OnOpenToolOptimizationClick(object sender, RoutedEventArgs e) => OpenToolSubView(OptimizationView);
+	private void OnOpenToolSpoolerClick(object sender, RoutedEventArgs e) => OpenToolSubView(PrintSpoolerView);
+	private void OnOpenToolFileUnlockerClick(object sender, RoutedEventArgs e) => OpenToolSubView(FileUnlockerView);
+	private void OnOpenToolSecurityAuditClick(object sender, RoutedEventArgs e) => OpenToolSubView(SecurityAuditView);
+	private void OnOpenToolLocalAccountsClick(object sender, RoutedEventArgs e) => OpenToolSubView(LocalAccountsView);
+	private void OnOpenToolHardwareTestClick(object sender, RoutedEventArgs e) => OpenToolSubView(HardwareTestView);
+	private void OnOpenToolProfileBackupClick(object sender, RoutedEventArgs e) => OpenToolSubView(ProfileBackupView);
+	private void OnOpenToolHashVerifierClick(object sender, RoutedEventArgs e) => OpenToolSubView(HashVerifierView);
+	private void OnOpenToolPasswordGeneratorClick(object sender, RoutedEventArgs e) => OpenToolSubView(PasswordGeneratorView);
+	private void OnOpenToolNetworkToolsClick(object sender, RoutedEventArgs e) => OpenToolSubView(NetworkToolsView);
 }

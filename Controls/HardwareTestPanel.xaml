@@ -1,0 +1,484 @@
+﻿<UserControl x:Class="Nunute.Controls.HardwareTestPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             IsVisibleChanged="OnPanelIsVisibleChanged"
+             Unloaded="OnPanelUnloaded">
+
+    <UserControl.Resources>
+        <Style x:Key="SubModePillStyle" TargetType="RadioButton">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0284C7" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#0284C7" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0369A1" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MouseStatCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource ControlBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="4,6,4,4">
+        <!-- BANDEAU NAVIGATION DES 3 TESTS -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,10"
+                Margin="0,0,0,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton x:Name="ModeScreenRadio"
+                                 GroupName="HardwareTestMode"
+                                 Content="Écran (Mires)"
+                                 IsChecked="True"
+                                 Style="{StaticResource SubModePillStyle}"
+                                 Checked="OnTestModeChanged" />
+                    <RadioButton x:Name="ModeKeyboardRadio"
+                                 GroupName="HardwareTestMode"
+                                 Content="Clavier"
+                                 Style="{StaticResource SubModePillStyle}"
+                                 Checked="OnTestModeChanged" />
+                    <RadioButton x:Name="ModeMouseRadio"
+                                 GroupName="HardwareTestMode"
+                                 Content="Souris"
+                                 Style="{StaticResource SubModePillStyle}"
+                                 Margin="0"
+                                 Checked="OnTestModeChanged" />
+                </StackPanel>
+
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="Test matériel express"
+                               FontSize="14.5"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock x:Name="HeaderSubtitleText"
+                               Text="Mires plein écran (pixels morts, uniformité, banding), clavier virtuel et rebond de clic souris."
+                               FontSize="12"
+                               Margin="0,2,0,0"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- BARRE D'ÉTAT -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,6"
+                Margin="0,8,0,0">
+            <TextBlock x:Name="StatusText"
+                       Text="Prêt. Choisissez un test matériel ci-dessus."
+                       FontSize="12"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource SecondaryTextBrush}" />
+        </Border>
+
+        <!-- CONTENEUR DES 3 MODULES -->
+        <Grid>
+            <!-- 1. TEST ÉCRAN (MIRES PLEIN ÉCRAN) -->
+            <Border x:Name="ScreenTestSection"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="16">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <CheckBox x:Name="AutoSlideCheck"
+                                          Content="Diaporama auto (2 s)"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,12,0"
+                                          FontSize="12"
+                                          Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <Button Content="Lancer la séquence plein écran"
+                                        Style="{StaticResource PrimaryAccentButtonStyle}"
+                                        Height="32"
+                                        Padding="14,0"
+                                        Click="OnLaunchAllPatternsClick" />
+                            </WrapPanel>
+
+                            <StackPanel>
+                                <TextBlock Text="Mires d'affichage plein écran"
+                                           FontSize="14.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock Text="Cliquez sur une tuile pour l'ouvrir en plein écran sur le moniteur actuel. En plein écran : Clic gauche / → / Espace = suivante, Clic droit / ← = précédente, H = aide, A = auto, Échap = quitter."
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Margin="0,3,12,0"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <ItemsControl x:Name="PatternsItemsControl">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Margin="0,0,10,10"
+                                            Padding="0"
+                                            Cursor="Hand"
+                                            Background="{DynamicResource ControlBgBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            HorizontalContentAlignment="Stretch"
+                                            VerticalContentAlignment="Stretch"
+                                            Tag="{Binding Index}"
+                                            Click="OnPatternTileClick">
+                                        <StackPanel>
+                                            <Border Height="86"
+                                                    Background="{Binding PreviewBrush}"
+                                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                                    BorderThickness="0,0,0,1"
+                                                    CornerRadius="4,4,0,0" />
+                                            <StackPanel Margin="10,7">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                                <TextBlock Text="{Binding Description}"
+                                                           FontSize="11"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Background="{DynamicResource ControlBgBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,9"
+                                Margin="0,4,0,0">
+                            <TextBlock TextWrapping="Wrap"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource SecondaryTextBrush}">
+                                <Run FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" Text="Multi-écrans : " />
+                                <Run Text="déplacez la fenêtre Nunute sur l'écran à vérifier avant de cliquer sur une mire, puis appuyez sur Échap pour revenir." />
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- 2. TESTEUR DE CLAVIER INTERACTIF -->
+            <Border x:Name="KeyboardTestSection"
+                    Visibility="Collapsed"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="14">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <RadioButton x:Name="LayoutAzertyRadio"
+                                         GroupName="KeyboardLayout"
+                                         Content="AZERTY (FR)"
+                                         IsChecked="True"
+                                         Style="{StaticResource SubModePillStyle}"
+                                         Height="28" Padding="10,0" FontSize="11.5"
+                                         Checked="OnKeyboardLayoutChanged" />
+                            <RadioButton x:Name="LayoutQwertyRadio"
+                                         GroupName="KeyboardLayout"
+                                         Content="QWERTY (US)"
+                                         Style="{StaticResource SubModePillStyle}"
+                                         Height="28" Padding="10,0" FontSize="11.5"
+                                         Margin="0,0,10,0"
+                                         Checked="OnKeyboardLayoutChanged" />
+                            <Button Content="Réinitialiser"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Height="28" Padding="12,0" FontSize="12"
+                                    Click="OnResetKeyboardClick" />
+                        </WrapPanel>
+
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Clavier virtuel &amp; test de touches simultanées"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock x:Name="KeyboardStatsText"
+                                       Text="Testées : 0 / 0  •  Maintenues : 0  •  Max simultanées (rollover) : 0"
+                                       FontSize="12"
+                                       Margin="0,2,0,0"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- LÉGENDE + DERNIÈRE TOUCHE -->
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="14" Height="14" CornerRadius="3" Background="{DynamicResource ControlBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Margin="0,0,5,0" />
+                            <TextBlock Text="Non testée" FontSize="11.5" Margin="0,0,12,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <Border Width="14" Height="14" CornerRadius="3" Background="#0284C7" Margin="0,0,5,0" />
+                            <TextBlock Text="Maintenue" FontSize="11.5" Margin="0,0,12,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <Border Width="14" Height="14" CornerRadius="3" Background="#15803D" Margin="0,0,5,0" />
+                            <TextBlock Text="Testée" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+
+                        <StackPanel>
+                            <TextBlock x:Name="LastKeyInfoText"
+                                       Text="Appuyez directement sur n'importe quelle touche (activez Verr Num pour tester le pavé numérique)."
+                                       FontSize="12"
+                                       FontFamily="Consolas"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock Text="Note : sans hook bas niveau, les touches Windows / Impr peuvent être gérées par l'OS et AltGr déclenche souvent Ctrl gauche + Alt droit. Les deux touches Entrée partagent le même code Key.Return."
+                                       FontSize="11"
+                                       Margin="0,2,0,0"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- CLAVIER REDIMENSIONNÉ PROPREMENT -->
+                    <Border Background="{DynamicResource WindowBgBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10">
+                        <Viewbox Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <Grid x:Name="KeyboardGrid" Width="1080" Height="295" />
+                        </Viewbox>
+                    </Border>
+                </DockPanel>
+            </Border>
+
+            <!-- 3. TESTEUR DE SOURIS & DOUBLE-CLIC PARASITE -->
+            <Border x:Name="MouseTestSection"
+                    Visibility="Collapsed"
+                    Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="14">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Seuil rebond :"
+                                       FontSize="12"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <Slider x:Name="BounceThresholdSlider"
+                                    Width="115"
+                                    Minimum="30"
+                                    Maximum="180"
+                                    Value="80"
+                                    TickFrequency="5"
+                                    IsSnapToTickEnabled="True"
+                                    VerticalAlignment="Center"
+                                    ValueChanged="OnBounceThresholdChanged" />
+                            <TextBlock x:Name="BounceThresholdText"
+                                       Text="80 ms"
+                                       FontFamily="Consolas"
+                                       FontSize="12"
+                                       FontWeight="Bold"
+                                       Width="52"
+                                       TextAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Margin="4,0,12,0"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <Button Content="Réinitialiser"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Height="28" Padding="12,0" FontSize="12"
+                                    Click="OnResetMouseClick" />
+                        </WrapPanel>
+
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Testeur de souris &amp; détecteur de double-clic parasite"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock Text="Un micro-switch usé génère souvent un second clic en moins de 70–80 ms (un double-clic humain dépasse généralement 130 ms)."
+                                       FontSize="12"
+                                       Margin="0,2,0,0"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- CARTES STATISTIQUES PAR BOUTON -->
+                    <UniformGrid DockPanel.Dock="Top" Columns="6" Margin="0,0,-6,4">
+                        <Border x:Name="CardMouseLeft" Style="{StaticResource MouseStatCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Bouton Gauche" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="CountMouseLeftText" Text="0 clic" FontSize="16" FontWeight="Bold" Margin="0,2,0,0" Foreground="#38BDF8" />
+                                <TextBlock x:Name="DeltaMouseLeftText" Text="Min : —  •  Dern. : —" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock x:Name="BounceMouseLeftText" Text="Rebonds : 0" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,0" Foreground="#22C55E" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="CardMouseMiddle" Style="{StaticResource MouseStatCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Clic Molette" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="CountMouseMiddleText" Text="0 clic" FontSize="16" FontWeight="Bold" Margin="0,2,0,0" Foreground="#38BDF8" />
+                                <TextBlock x:Name="DeltaMouseMiddleText" Text="Min : —  •  Dern. : —" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock x:Name="BounceMouseMiddleText" Text="Rebonds : 0" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,0" Foreground="#22C55E" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="CardMouseRight" Style="{StaticResource MouseStatCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Bouton Droit" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="CountMouseRightText" Text="0 clic" FontSize="16" FontWeight="Bold" Margin="0,2,0,0" Foreground="#38BDF8" />
+                                <TextBlock x:Name="DeltaMouseRightText" Text="Min : —  •  Dern. : —" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock x:Name="BounceMouseRightText" Text="Rebonds : 0" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,0" Foreground="#22C55E" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="CardMouseX1" Style="{StaticResource MouseStatCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Latéral Préc. (X1)" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="CountMouseX1Text" Text="0 clic" FontSize="16" FontWeight="Bold" Margin="0,2,0,0" Foreground="#38BDF8" />
+                                <TextBlock x:Name="DeltaMouseX1Text" Text="Min : —  •  Dern. : —" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock x:Name="BounceMouseX1Text" Text="Rebonds : 0" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,0" Foreground="#22C55E" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="CardMouseX2" Style="{StaticResource MouseStatCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Latéral Suiv. (X2)" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="CountMouseX2Text" Text="0 clic" FontSize="16" FontWeight="Bold" Margin="0,2,0,0" Foreground="#38BDF8" />
+                                <TextBlock x:Name="DeltaMouseX2Text" Text="Min : —  •  Dern. : —" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock x:Name="BounceMouseX2Text" Text="Rebonds : 0" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,0" Foreground="#22C55E" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource MouseStatCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Molette &amp; Capteur" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="WheelStatsText" Text="▲ 0  •  ▼ 0" FontSize="15" FontWeight="Bold" Margin="0,2,0,0" Foreground="#38BDF8" />
+                                <TextBlock x:Name="CursorPosText" Text="X : —  •  Y : —" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock x:Name="MouseDistanceText" Text="Trajet : 0 px" FontSize="11" Margin="0,2,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <!-- ZONE DE TEST + JOURNAL DES CLICS -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.6*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="1*" MinWidth="240" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border x:Name="MouseTestPad"
+                                Grid.Column="0"
+                                Background="{DynamicResource WindowBgBrush}"
+                                BorderBrush="#0284C7"
+                                BorderThickness="2"
+                                CornerRadius="8"
+                                ClipToBounds="True"
+                                Cursor="Cross"
+                                PreviewMouseDown="OnMousePadDown"
+                                PreviewMouseUp="OnMousePadUp"
+                                PreviewMouseWheel="OnMousePadWheel"
+                                MouseMove="OnMousePadMove"
+                                MouseLeave="OnMousePadLeave">
+                            <Grid>
+                                <StackPanel HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            IsHitTestVisible="False">
+                                    <TextBlock Text="ZONE DE TEST SOURIS"
+                                               FontSize="16"
+                                               FontWeight="Bold"
+                                               HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="Cliquez rapidement (gauche, droit, molette, boutons latéraux), roulez la molette ou déplacez le curseur ici."
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               MaxWidth="360"
+                                               Margin="0,5,0,0"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </StackPanel>
+
+                                <Canvas IsHitTestVisible="False">
+                                    <Ellipse x:Name="CursorDot"
+                                             Width="12" Height="12"
+                                             Fill="#38BDF8"
+                                             Opacity="0.85"
+                                             Visibility="Collapsed" />
+                                </Canvas>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="2"
+                                Background="{DynamicResource ControlBgBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top"
+                                           Text="Journal des clics &amp; rebonds"
+                                           FontSize="12.5"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,6"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBox x:Name="MouseLogBox"
+                                         IsReadOnly="True"
+                                         FontFamily="Consolas"
+                                         FontSize="11.5"
+                                         Background="#0F172A"
+                                         Foreground="#E2E8F0"
+                                         BorderThickness="0"
+                                         Padding="8,6"
+                                         TextWrapping="NoWrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Auto" />
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

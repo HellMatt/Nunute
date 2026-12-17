@@ -1,0 +1,378 @@
+﻿<UserControl x:Class="Nunute.Controls.HashVerifierPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Nunute"
+             AllowDrop="True"
+             DragOver="OnPanelDragOver"
+             Drop="OnPanelDrop"
+             IsVisibleChanged="OnPanelIsVisibleChanged"
+             Unloaded="OnPanelUnloaded">
+
+    <DockPanel Margin="4,6,4,4">
+        <!-- BANDEAU SÉLECTION DU FICHIER & OPTIONS -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,12"
+                Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Vérificateur d'empreintes &amp; signatures numériques"
+                           FontSize="14.5"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBlock Text="Sélectionnez ou glissez-déposez un fichier (ISO, EXE, MSI, archive…). Les empreintes sélectionnées sont calculées en une seule passe."
+                           FontSize="12"
+                           Margin="0,2,0,10"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="BrowseFileBtn"
+                                Content="Fichier..."
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Height="32" Padding="12,0" Margin="6,0,0,0"
+                                Click="OnBrowseFileClick" />
+                        <Button x:Name="ComputeBtn"
+                                Content="Analyser"
+                                Style="{StaticResource PrimaryAccentButtonStyle}"
+                                Height="32" Padding="14,0" Margin="6,0,0,0"
+                                Click="OnComputeClick" />
+                        <Button x:Name="CancelBtn"
+                                Content="Arrêter"
+                                Style="{StaticResource DangerButtonStyle}"
+                                Height="32" Padding="12,0" Margin="6,0,0,0"
+                                Visibility="Collapsed"
+                                Click="OnCancelClick" />
+                        <Button x:Name="ExportBtn"
+                                Content="Exporter..."
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Height="32" Padding="12,0" Margin="6,0,0,0"
+                                IsEnabled="False"
+                                Click="OnExportClick" />
+                    </StackPanel>
+
+                    <TextBox x:Name="FilePathBox"
+                             local:WatermarkHelper.Watermark="C:\chemin\vers\fichier.iso ou .exe (glisser-déposer accepté)"
+                             Height="32"
+                             VerticalContentAlignment="Center"
+                             FontFamily="Consolas"
+                             FontSize="12"
+                             Padding="8,0"
+                             AllowDrop="True"
+                             PreviewDragOver="OnPanelDragOver"
+                             PreviewDrop="OnPanelDrop"
+                             KeyDown="OnFilePathKeyDown" />
+                </DockPanel>
+
+                <!-- Options algorithmes + signature -->
+                <DockPanel Margin="0,9,0,0">
+                    <CheckBox x:Name="UppercaseCheck"
+                              DockPanel.Dock="Right"
+                              Content="Majuscules"
+                              VerticalAlignment="Center"
+                              FontSize="12"
+                              Foreground="{DynamicResource SecondaryTextBrush}"
+                              Checked="OnUppercaseToggled"
+                              Unchecked="OnUppercaseToggled" />
+
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <CheckBox x:Name="AlgoMd5Check" Content="MD5" IsChecked="True" Margin="0,0,12,0" FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <CheckBox x:Name="AlgoSha1Check" Content="SHA-1" IsChecked="True" Margin="0,0,12,0" FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <CheckBox x:Name="AlgoSha256Check" Content="SHA-256" IsChecked="True" Margin="0,0,12,0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <CheckBox x:Name="AlgoSha512Check" Content="SHA-512" IsChecked="True" Margin="0,0,16,0" FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                        <CheckBox x:Name="VerifySigCheck"
+                                  Content="Signature Authenticode"
+                                  IsChecked="True"
+                                  Margin="0,0,12,0"
+                                  FontSize="12"
+                                  Foreground="{DynamicResource PrimaryTextBrush}"
+                                  Checked="OnVerifySigToggled"
+                                  Unchecked="OnVerifySigToggled" />
+                        <CheckBox x:Name="OnlineRevocationCheck"
+                                  Content="Révocation en ligne"
+                                  IsChecked="False"
+                                  FontSize="12"
+                                  Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </WrapPanel>
+                </DockPanel>
+
+                <TextBlock x:Name="FileMetaText"
+                           FontSize="11.5"
+                           Margin="0,7,0,0"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+
+                <TextBlock x:Name="ZoneInfoText"
+                           FontSize="11.5"
+                           Margin="0,2,0,0"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed"
+                           Foreground="#F59E0B" />
+            </StackPanel>
+        </Border>
+
+        <!-- BARRE PROGRESSION & STATUT -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,7"
+                Margin="0,8,0,0">
+            <StackPanel>
+                <DockPanel x:Name="ProgressRow" Visibility="Collapsed" Margin="0,0,0,5">
+                    <TextBlock x:Name="ProgressDetailText"
+                               DockPanel.Dock="Right"
+                               FontFamily="Consolas"
+                               FontSize="11"
+                               Margin="10,0,0,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <ProgressBar x:Name="HashProgressBar"
+                                 Height="10"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Foreground="#0284C7"
+                                 Background="{DynamicResource ControlBgBrush}"
+                                 BorderBrush="{DynamicResource CardBorderBrush}"
+                                 BorderThickness="1" />
+                </DockPanel>
+
+                <TextBlock x:Name="StatusText"
+                           Text="Prêt. Choisissez ou glissez-déposez un fichier."
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+            </StackPanel>
+        </Border>
+
+        <!-- CORPS SCROLLABLE : EMPREINTES + COMPARATEUR + SIGNATURE -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- SECTION 1 : EMPREINTES CALCULÉES -->
+                <Border Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="14,12"
+                        Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="1. Empreintes calculées"
+                                   FontSize="14"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,8"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                        <ItemsControl x:Name="HashesItemsControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource ControlBgBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="7"
+                                            Padding="10,8"
+                                            Margin="0,0,0,6">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                <Border Background="{Binding MatchColorHex}"
+                                                        CornerRadius="4"
+                                                        Padding="7,2"
+                                                        Margin="0,0,8,0"
+                                                        VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding BadgeVisibilityHex}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding MatchBadgeText}"
+                                                               FontSize="10"
+                                                               FontWeight="Bold"
+                                                               Foreground="White" />
+                                                </Border>
+
+                                                <Button Content="Copier"
+                                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                                        Height="26"
+                                                        Padding="10,0"
+                                                        FontSize="11.5"
+                                                        Tag="{Binding DisplayHash}"
+                                                        Click="OnCopyHashClick" />
+                                            </StackPanel>
+
+                                            <StackPanel VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                                    <TextBlock Text="{Binding Algorithm}"
+                                                               FontSize="12.5"
+                                                               FontWeight="Bold"
+                                                               Foreground="#38BDF8" />
+                                                    <TextBlock Text="{Binding BitLengthText, StringFormat= ({0})}"
+                                                               FontSize="11"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                </StackPanel>
+
+                                                <TextBox Text="{Binding DisplayHash, Mode=OneWay}"
+                                                         IsReadOnly="True"
+                                                         BorderThickness="0"
+                                                         Background="Transparent"
+                                                         Padding="0"
+                                                         FontFamily="Consolas"
+                                                         FontSize="12"
+                                                         TextWrapping="Wrap"
+                                                         Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock x:Name="NoHashesHint"
+                                   Text="Aucune empreinte calculée pour le moment."
+                                   FontStyle="Italic"
+                                   FontSize="12"
+                                   Margin="2,4,0,2"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- SECTION 2 : COMPARATEUR D'EMPREINTE ATTENDUE -->
+                <Border Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="14,12"
+                        Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="2. Comparer avec une empreinte attendue"
+                                   FontSize="14"
+                                   FontWeight="Bold"
+                                   Margin="0,0,0,8"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Coller"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Height="30" Padding="11,0" Margin="6,0,0,0" FontSize="12"
+                                        Click="OnPasteExpectedHashClick" />
+                                <Button Content="Fichier .sha..."
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Height="30" Padding="11,0" Margin="6,0,0,0" FontSize="12"
+                                        Click="OnLoadChecksumFileClick" />
+                                <Button Content="Effacer"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Height="30" Padding="11,0" Margin="6,0,0,0" FontSize="12"
+                                        Click="OnClearExpectedHashClick" />
+                            </StackPanel>
+
+                            <TextBox x:Name="ExpectedHashBox"
+                                     local:WatermarkHelper.Watermark="Collez ici une empreinte MD5, SHA-1, SHA-256 ou SHA-512 (espaces/tirets ignorés)"
+                                     Height="30"
+                                     VerticalContentAlignment="Center"
+                                     FontFamily="Consolas"
+                                     FontSize="12"
+                                     Padding="8,0"
+                                     TextChanged="OnExpectedHashTextChanged" />
+                        </DockPanel>
+
+                        <TextBlock x:Name="ComparisonResultText"
+                                   Text="Aucune empreinte attendue saisie."
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- SECTION 3 : SIGNATURE NUMÉRIQUE AUTHENTICODE -->
+                <Border Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="14,12">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <Border x:Name="SigStatusBadge"
+                                    DockPanel.Dock="Right"
+                                    Background="#64748B"
+                                    CornerRadius="5"
+                                    Padding="10,3"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed">
+                                <TextBlock x:Name="SigStatusBadgeText"
+                                           FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="White" />
+                            </Border>
+
+                            <TextBlock Text="3. Signature numérique (Authenticode)"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                        </DockPanel>
+
+                        <TextBlock x:Name="SigDetailsText"
+                                   Text="Aucune vérification effectuée."
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+
+                        <Border x:Name="CertDetailsBorder"
+                                Visibility="Collapsed"
+                                Background="{DynamicResource ControlBgBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="12,9"
+                                Margin="0,9,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="155" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Éditeur :" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" x:Name="CertPublisherText" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Objet complet :" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" x:Name="CertSubjectText" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,4" Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Autorité (Issuer) :" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" x:Name="CertIssuerText" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,4" Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Validité :" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" x:Name="CertValidityText" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="N° de série :" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" x:Name="CertSerialText" FontFamily="Consolas" FontSize="11.5" Margin="0,0,0,4" Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Empreinte cert. :" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Grid.Row="5" Grid.Column="1" x:Name="CertThumbprintText" FontFamily="Consolas" FontSize="11.5" TextWrapping="Wrap" Foreground="#38BDF8" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
