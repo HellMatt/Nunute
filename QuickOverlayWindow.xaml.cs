@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -28,12 +31,14 @@ public partial class QuickOverlayWindow : Window
     private static readonly Geometry ExpandIconGeometry = Geometry.Parse("M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z");
 
     private static readonly double[] OpacityLevels = [1.0, 0.85, 0.70, 0.55, 0.40];
+    private const string HiddenDisksFileName = "nunute-overlay-hidden-disks.json";
 
     private int _opacityIndex = 0;
     private bool _isCompactMode = false;
     private bool _isRestoringState = true;
     private bool _isChromeVisible = true;
     private List<OverlayComponentConfig> _componentConfigs = OverlaySettingsService.CreateDefaultComponents();
+    private readonly HashSet<int> _hiddenDiskIndices = new();
 
     private readonly DispatcherTimer _chromeAutoHideTimer = new()
     {
@@ -111,10 +116,27 @@ public partial class QuickOverlayWindow : Window
                 .Select(c => new OverlayComponentConfig { Key = c.Key, IsEnabled = c.IsEnabled })
                 .ToList();
             ApplyComponentLayout();
+            ApplyDiskVisibilityImmediate();
+            UpdateTilesFilterButtonVisual();
         });
     }
 
     #region Ordre et visibilité des composants
+
+    private bool IsDiskSectionEnabled() =>
+        _componentConfigs.FirstOrDefault(c =>
+            string.Equals(c.Key, OverlaySettingsService.KeyDisks, StringComparison.OrdinalIgnoreCase))?.IsEnabled ?? true;
+
+    private static string GetOverlayComponentLabel(string key) => key switch
+    {
+        OverlaySettingsService.KeyCpu => "CPU",
+        OverlaySettingsService.KeyRam => "RAM",
+        OverlaySettingsService.KeyGpu => "GPU",
+        OverlaySettingsService.KeyFps => "FPS",
+        OverlaySettingsService.KeyNet => "Réseau (ETH / Wi-Fi)",
+        OverlaySettingsService.KeyDisks => "Disques (D0–D3)",
+        _ => key
+    };
 
     private void ApplyComponentLayout()
     {
@@ -190,14 +212,246 @@ public partial class QuickOverlayWindow : Window
 
     private void UpdateDisksMargins(bool isDiskSectionLast)
     {
-        int count = CompactDisksContainerPanel.Children.Count;
-        for (int i = 0; i < count; i++)
+        var visibleBorders = CompactDisksContainerPanel.Children
+            .OfType<Border>()
+            .Where(b => b.Visibility == Visibility.Visible)
+            .ToList();
+
+        for (int i = 0; i < visibleBorders.Count; i++)
         {
-            if (CompactDisksContainerPanel.Children[i] is Border b)
+            bool isVeryLast = isDiskSectionLast && i == visibleBorders.Count - 1;
+            visibleBorders[i].Margin = isVeryLast ? new Thickness(0) : new Thickness(0, 0, 5, 0);
+        }
+    }
+
+    private void ApplyDiskVisibilityImmediate()
+    {
+        bool diskSectionEnabled = IsDiskSectionEnabled();
+
+        foreach (KeyValuePair<int, DiskRowUi> kvp in _diskRows)
+        {
+            bool visible = diskSectionEnabled && !_hiddenDiskIndices.Contains(kvp.Key);
+            Visibility vis = visible ? Visibility.Visible : Visibility.Collapsed;
+            kvp.Value.FullBorder.Visibility = vis;
+            kvp.Value.CompactSquareBorder.Visibility = vis;
+        }
+
+        var visibleCompact = CompactTelemetryPanel.Children
+            .OfType<FrameworkElement>()
+            .Where(el => el.Visibility == Visibility.Visible)
+            .ToList();
+        bool isDiskSectionLast = visibleCompact.Count > 0 && visibleCompact[^1] == CompactDisksContainerPanel;
+        UpdateDisksMargins(isDiskSectionLast);
+    }
+
+    #endregion
+
+    #region Filtre rapide des carrés et disques individuels
+
+    private Button? TryGetTilesFilterButton() =>
+        FindName("TilesFilterBtn") as Button
+        ?? FindName("OverlayTilesFilterBtn") as Button;
+
+    private bool IsAnyHeaderMenuOpen() =>
+        OpacityBtn.ContextMenu?.IsOpen == true ||
+        TryGetTilesFilterButton()?.ContextMenu?.IsOpen == true;
+
+    private void OnOverlayTilesFilterClick(object sender, RoutedEventArgs e) =>
+        OnTilesFilterClick(sender, e);
+
+    private void OnTilesFilterClick(object sender, RoutedEventArgs e)
+    {
+        Button? btn = sender as Button ?? TryGetTilesFilterButton();
+        if (btn is null)
+            return;
+
+        _chromeAutoHideTimer.Stop();
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = btn,
+            Placement = PlacementMode.Bottom
+        };
+
+        menu.Closed += (_, _) =>
+        {
+            if (!MainCardBorder.IsMouseOver)
+                RestartAutoHideTimerIfNeeded();
+        };
+
+        foreach (OverlayComponentConfig cfg in _componentConfigs)
+        {
+            var item = new MenuItem
             {
-                bool isVeryLast = isDiskSectionLast && i == count - 1;
-                b.Margin = isVeryLast ? new Thickness(0) : new Thickness(0, 0, 5, 0);
-            }
+                Header = GetOverlayComponentLabel(cfg.Key),
+                IsCheckable = true,
+                IsChecked = cfg.IsEnabled,
+                StaysOpenOnClick = true
+            };
+
+            item.Click += (_, _) =>
+            {
+                cfg.IsEnabled = item.IsChecked;
+                ApplyComponentLayout();
+                ApplyDiskVisibilityImmediate();
+                PersistComponentConfigs();
+                UpdateTilesFilterButtonVisual();
+            };
+
+            menu.Items.Add(item);
+        }
+
+        menu.Items.Add(new Separator());
+
+        var diskIndices = _diskRows.Keys
+            .Union(Enumerable.Range(0, 4))
+            .Distinct()
+            .OrderBy(i => i)
+            .ToList();
+
+        foreach (int diskIndex in diskIndices)
+        {
+            string label = _diskRows.TryGetValue(diskIndex, out DiskRowUi? row)
+                ? $"D{diskIndex} — {row.FullTitleText.Text}"
+                : $"Disque D{diskIndex}";
+
+            var diskItem = new MenuItem
+            {
+                Header = label,
+                IsCheckable = true,
+                IsChecked = !_hiddenDiskIndices.Contains(diskIndex),
+                StaysOpenOnClick = true
+            };
+
+            diskItem.Click += (_, _) =>
+            {
+                if (diskItem.IsChecked)
+                    _hiddenDiskIndices.Remove(diskIndex);
+                else
+                    _hiddenDiskIndices.Add(diskIndex);
+
+                SaveHiddenDisks();
+                ApplyDiskVisibilityImmediate();
+                UpdateTilesFilterButtonVisual();
+            };
+
+            menu.Items.Add(diskItem);
+        }
+
+        menu.Items.Add(new Separator());
+
+        var hideDisksItem = new MenuItem { Header = "Masquer les disques" };
+        hideDisksItem.Click += (_, _) =>
+        {
+            SetComponentEnabled(OverlaySettingsService.KeyDisks, false);
+            menu.IsOpen = false;
+        };
+        menu.Items.Add(hideDisksItem);
+
+        var showAllItem = new MenuItem { Header = "Tout afficher" };
+        showAllItem.Click += (_, _) =>
+        {
+            foreach (OverlayComponentConfig cfg in _componentConfigs)
+                cfg.IsEnabled = true;
+
+            _hiddenDiskIndices.Clear();
+            SaveHiddenDisks();
+            ApplyComponentLayout();
+            ApplyDiskVisibilityImmediate();
+            PersistComponentConfigs();
+            UpdateTilesFilterButtonVisual();
+            menu.IsOpen = false;
+        };
+        menu.Items.Add(showAllItem);
+
+        btn.ContextMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    private void SetComponentEnabled(string key, bool enabled)
+    {
+        OverlayComponentConfig? cfg = _componentConfigs.FirstOrDefault(
+            c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (cfg is null)
+            return;
+
+        cfg.IsEnabled = enabled;
+        ApplyComponentLayout();
+        ApplyDiskVisibilityImmediate();
+        PersistComponentConfigs();
+        UpdateTilesFilterButtonVisual();
+    }
+
+    private void PersistComponentConfigs()
+    {
+        if (_isRestoringState)
+            return;
+
+        OverlaySettings state = OverlaySettingsService.Load();
+        state.Components = _componentConfigs
+            .Select(c => new OverlayComponentConfig { Key = c.Key, IsEnabled = c.IsEnabled })
+            .ToList();
+        OverlaySettingsService.Save(state, notifyListeners: true);
+    }
+
+    private void UpdateTilesFilterButtonVisual()
+    {
+        Button? filterBtn = TryGetTilesFilterButton();
+        if (filterBtn is null)
+            return;
+
+        bool hasHidden = _componentConfigs.Any(c => !c.IsEnabled) || _hiddenDiskIndices.Count > 0;
+        if (hasHidden)
+        {
+            filterBtn.Background = ActiveAccentBg;
+            filterBtn.BorderBrush = ActiveAccentBorder;
+            filterBtn.Foreground = Brushes.White;
+            filterBtn.ToolTip = "Certains carrés sont masqués (cliquer pour choisir)";
+        }
+        else
+        {
+            filterBtn.SetResourceReference(BackgroundProperty, "ControlBgBrush");
+            filterBtn.SetResourceReference(BorderBrushProperty, "CardBorderBrush");
+            filterBtn.SetResourceReference(ForegroundProperty, "SecondaryTextBrush");
+            filterBtn.ToolTip = "Afficher ou masquer les carrés";
+        }
+    }
+
+    private static string GetHiddenDisksPath() =>
+        System.IO.Path.Combine(AppContext.BaseDirectory, HiddenDisksFileName);
+
+    private void LoadHiddenDisks()
+    {
+        _hiddenDiskIndices.Clear();
+        try
+        {
+            string path = GetHiddenDisksPath();
+            if (!File.Exists(path))
+                return;
+
+            int[]? indices = JsonSerializer.Deserialize<int[]>(File.ReadAllText(path));
+            if (indices is null)
+                return;
+
+            foreach (int idx in indices)
+                _hiddenDiskIndices.Add(idx);
+        }
+        catch
+        {
+            // Ignoré si le fichier est absent ou illisible
+        }
+    }
+
+    private void SaveHiddenDisks()
+    {
+        try
+        {
+            string json = JsonSerializer.Serialize(_hiddenDiskIndices.OrderBy(i => i).ToArray());
+            File.WriteAllText(GetHiddenDisksPath(), json);
+        }
+        catch
+        {
+            // Ignoré
         }
     }
 
@@ -210,7 +464,7 @@ public partial class QuickOverlayWindow : Window
         _chromeAutoHideTimer.Stop();
 
         if (MainCardBorder.IsMouseOver ||
-            OpacityBtn.ContextMenu?.IsOpen == true ||
+            IsAnyHeaderMenuOpen() ||
             Mouse.LeftButton == MouseButtonState.Pressed)
         {
             return;
@@ -227,7 +481,7 @@ public partial class QuickOverlayWindow : Window
 
     private void OnOverlayMouseLeave(object sender, MouseEventArgs e)
     {
-        if (OpacityBtn.ContextMenu?.IsOpen == true)
+        if (IsAnyHeaderMenuOpen())
             return;
 
         RestartAutoHideTimerIfNeeded();
@@ -242,7 +496,7 @@ public partial class QuickOverlayWindow : Window
     private void RestartAutoHideTimerIfNeeded()
     {
         _chromeAutoHideTimer.Stop();
-        if (!MainCardBorder.IsMouseOver && OpacityBtn.ContextMenu?.IsOpen != true)
+        if (!MainCardBorder.IsMouseOver && !IsAnyHeaderMenuOpen())
             _chromeAutoHideTimer.Start();
     }
 
@@ -277,7 +531,9 @@ public partial class QuickOverlayWindow : Window
         OverlaySettings state = OverlaySettingsService.Load();
 
         _componentConfigs = state.Components;
+        LoadHiddenDisks();
         ApplyComponentLayout();
+        UpdateTilesFilterButtonVisual();
 
         _opacityIndex = Math.Clamp(state.OpacityIndex, 0, OpacityLevels.Length - 1);
         ApplyOpacityLevel(OpacityLevels[_opacityIndex]);
@@ -420,6 +676,11 @@ public partial class QuickOverlayWindow : Window
             _diskRows.Remove(oldId);
         }
 
+        bool diskSectionEnabled = IsDiskSectionEnabled();
+        var visibleDiskItems = disks
+            .Where(d => diskSectionEnabled && !_hiddenDiskIndices.Contains(d.Index))
+            .ToList();
+
         var visibleCompact = CompactTelemetryPanel.Children
             .OfType<FrameworkElement>()
             .Where(el => el.Visibility == Visibility.Visible)
@@ -437,14 +698,23 @@ public partial class QuickOverlayWindow : Window
                 CompactDisksContainerPanel.Children.Add(row.CompactSquareBorder);
             }
 
-            row.FullBorder.Margin = i < disks.Count - 1
-                ? new Thickness(0, 0, 0, 6)
-                : new Thickness(0);
+            bool showRow = diskSectionEnabled && !_hiddenDiskIndices.Contains(disk.Index);
+            Visibility rowVis = showRow ? Visibility.Visible : Visibility.Collapsed;
+            row.FullBorder.Visibility = rowVis;
+            row.CompactSquareBorder.Visibility = rowVis;
 
-            bool isVeryLast = isDiskSectionLast && i == disks.Count - 1;
-            row.CompactSquareBorder.Margin = isVeryLast
-                ? new Thickness(0)
-                : new Thickness(0, 0, 5, 0);
+            int visibleIdx = visibleDiskItems.FindIndex(d => d.Index == disk.Index);
+            if (visibleIdx >= 0)
+            {
+                row.FullBorder.Margin = visibleIdx < visibleDiskItems.Count - 1
+                    ? new Thickness(0, 0, 0, 6)
+                    : new Thickness(0);
+
+                bool isVeryLast = isDiskSectionLast && visibleIdx == visibleDiskItems.Count - 1;
+                row.CompactSquareBorder.Margin = isVeryLast
+                    ? new Thickness(0)
+                    : new Thickness(0, 0, 5, 0);
+            }
 
             string diskValText = $"{disk.ActivityPercent:F0} %  •  {FormatTemp(disk.TempC)}";
 

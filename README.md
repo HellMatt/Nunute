@@ -108,3 +108,18 @@ Nunute/
 ├── build-usb.ps1                 # Script PowerShell de publication portable
 └── Nunute.csproj                 # Configuration du projet .NET 8 WPF
 ```
+
+## Historique des versions
+
+<!-- CHANGELOG_START -->
+- **v1.7.3** (2026-12-18) — ## Nunute v1.7.3
+  - ### Nouveautés
+  - **Filtre rapide dans l'overlay** : ajout du menu de sélection des composants (CPU, RAM, GPU, FPS, Réseau, Disques) avec mise en surbrillance du bouton lorsqu'un filtre est actif.
+  - **Masquage individuel des disques (`D0`–`D3`)** : possibilité d'afficher ou masquer chaque disque séparément dans l'overlay avec recalcul automatique des marges et persistance locale (`nunute-overlay-hidden-disks.json`).
+  - **Raccourcis de menu** : actions rapides *Masquer les disques* et *Tout afficher* synchronisées avec `OverlaySettingsService`.
+  - ### Correctifs
+  - Maintien de l'en-tête de l'overlay visible pendant l'ouverture du menu de filtre (protection contre l'auto-masquage à 3 secondes).
+  - Résolution dynamique du bouton de filtre en XAML (`TilesFilterBtn` / `OverlayTilesFilterBtn`), alias `OnOverlayTilesFilterClick` et qualification `System.IO.Path` pour lever l'ambiguïté avec `System.Windows.Shapes.Path`.
+
+
+

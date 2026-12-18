@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<?xml version="1.0" encoding="utf-8"?><Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AssemblyName>Nunute</AssemblyName>
-    <Version>1.7.2</Version>
+    <Version>1.7.3</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -33,13 +33,7 @@
       <_RawChangelogItems></_RawChangelogItems>
     </PropertyGroup>
 
-    <Exec Command="git describe --tags --abbrev=0 HEAD~1"
-          WorkingDirectory="$(MSBuildProjectDirectory)"
-          ConsoleToMSBuild="true"
-          StdOutEncoding="UTF-8"
-          IgnoreExitCode="true"
-          StandardOutputImportance="Low"
-          Condition="'$(ReleaseMessage)' == ''">
+    <Exec Command="git describe --tags --abbrev=0 HEAD~1" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" StdOutEncoding="UTF-8" IgnoreExitCode="true" StandardOutputImportance="Low" Condition="'$(ReleaseMessage)' == ''">
       <Output TaskParameter="ConsoleOutput" PropertyName="_LastGitTag" />
     </Exec>
 
@@ -48,14 +42,7 @@
       <_GitLogRange Condition="'$(_LastGitTag)' == ''">-n 5</_GitLogRange>
     </PropertyGroup>
 
-    <Exec Command="git log $(_GitLogRange) --no-merges --pretty=oneline"
-          WorkingDirectory="$(MSBuildProjectDirectory)"
-          ConsoleToMSBuild="true"
-          StdOutEncoding="UTF-8"
-          StdErrEncoding="UTF-8"
-          IgnoreExitCode="true"
-          StandardOutputImportance="Low"
-          Condition="'$(ReleaseMessage)' == ''">
+    <Exec Command="git log $(_GitLogRange) --no-merges --pretty=oneline" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" StdOutEncoding="UTF-8" StdErrEncoding="UTF-8" IgnoreExitCode="true" StandardOutputImportance="Low" Condition="'$(ReleaseMessage)' == ''">
       <Output TaskParameter="ConsoleOutput" PropertyName="_RawChangelogItems" />
     </Exec>
 
@@ -79,11 +66,7 @@
       <_ChangelogLine Include="}" />
     </ItemGroup>
 
-    <WriteLinesToFile File="$(_AutoChangelogFile)"
-                      Lines="@(_ChangelogLine)"
-                      Overwrite="true"
-                      WriteOnlyWhenDifferent="true"
-                      Encoding="UTF-8" />
+    <WriteLinesToFile File="$(_AutoChangelogFile)" Lines="@(_ChangelogLine)" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
 
     <ItemGroup>
       <Compile Remove="$(_AutoChangelogFile)" />

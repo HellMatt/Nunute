@@ -158,6 +158,16 @@
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   Data="M12,2C12,2 5,9.31 5,14A7,7 0 0,0 12,21A7,7 0 0,0 19,14C19,9.31 12,2 12,2M12,19A5,5 0 0,1 7,14C7,11.65 9.67,7.88 12,5.08V19Z" />
                         </Button>
+						
+						<Button x:Name="OverlayTilesFilterBtn"
+								Width="28" Height="28"
+								Margin="0,0,4,0"
+								ToolTip="Afficher / masquer les carrés"
+								Click="OnOverlayTilesFilterClick">
+							<Path Width="14" Height="14" Stretch="Uniform"
+								  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+								  Data="M3,3H10V10H3V3M14,3H21V10H14V3M3,14H10V21H3V14M14,14H21V21H14V14Z" />
+						</Button>
 
                         <!-- 2. Bouton Réduire / Développer (2e position) -->
                         <Button x:Name="CompactToggleBtn"
